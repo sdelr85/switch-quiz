@@ -126,7 +126,13 @@
   .switch input:checked::after{left:25px;background:#04302a}
   .switch small{display:block;color:var(--faint);font-weight:400}
 
-  table.rules{width:100%;border-collapse:collapse;margin-top:8px;font-size:.98rem}
+  table.rules{width:100%;border-collapse:collapse;margin-top:8px;font-size:.98rem;table-layout:fixed}
+  table.rules th:nth-child(1),table.rules td:nth-child(1){width:15%}
+  table.rules th:nth-child(2),table.rules td:nth-child(2){width:10%}
+  table.rules th:nth-child(3),table.rules td:nth-child(3){width:30%}
+  table.rules th:nth-child(4),table.rules td:nth-child(4){width:29%}
+  table.rules th:nth-child(5),table.rules td:nth-child(5){width:16%}
+  table.rules td{overflow-wrap:break-word}
   table.rules th,table.rules td{padding:8px 10px;text-align:left;border-bottom:1px solid rgba(43,53,112,.6)}
   table.rules th{color:var(--faint);font-weight:600;font-size:.85rem;text-transform:uppercase;letter-spacing:.06em}
   table.rules td.up{color:var(--green);font-weight:700}
@@ -136,6 +142,10 @@
     table.rules{font-size:.88rem}
     table.rules th,table.rules td{padding:7px 5px}
     table.rules th:nth-child(5),table.rules td:nth-child(5){display:none}
+    table.rules th:nth-child(1),table.rules td:nth-child(1){width:22%}
+    table.rules th:nth-child(2),table.rules td:nth-child(2){width:13%}
+    table.rules th:nth-child(3),table.rules td:nth-child(3){width:33%}
+    table.rules th:nth-child(4),table.rules td:nth-child(4){width:32%}
   }
   .finale-note{
     margin-top:16px;border:1px dashed #6b5a1e;background:rgba(255,165,31,.07);
@@ -231,6 +241,20 @@
   .chip.buzzed .n{color:#fff;text-shadow:0 0 20px rgba(74,222,128,.95)}
   .chip.buzzed .pname{background:linear-gradient(180deg,#4ade80,#22c55e);color:#052e16}
   .chip.tried{opacity:.35}
+  .chip.ladder-slot.empty{opacity:.42;border-style:dashed}
+  .chip.ladder-slot.empty .n{color:var(--faint);text-shadow:none}
+  .chip.ladder-slot.player-a{border-color:var(--teal)}
+  .chip.ladder-slot.player-a .pname{background:linear-gradient(180deg,#a5f3fc,#22d3ee);color:#04302a}
+  .chip.ladder-slot.player-b{border-color:var(--gold);
+    box-shadow:0 0 18px rgba(255,165,31,.30),inset 0 -16px 22px rgba(255,165,31,.10)}
+  .chip.ladder-slot.player-b .n{color:#ffd27a;text-shadow:0 0 20px rgba(255,165,31,.95),0 0 46px rgba(255,165,31,.55)}
+  .chip.ladder-slot.player-b .pname{background:linear-gradient(180deg,#ffc35c,#ffa51f);color:#3a2100}
+  .chip.ladder-slot.edge-danger{border-color:var(--red-deep);
+    animation:lastPulse 1s ease-in-out infinite alternate}
+  .chip.ladder-slot.buzzed{border-color:var(--green);background:linear-gradient(180deg,#166534,#052e16);
+    box-shadow:0 0 26px rgba(74,222,128,.55)}
+  .chip.ladder-slot.buzzed .n{color:#fff;text-shadow:0 0 20px rgba(74,222,128,.95)}
+  .chip.ladder-slot.buzzed .pname{background:linear-gradient(180deg,#4ade80,#22c55e);color:#052e16}
   .outrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;color:var(--faint);font-size:.95rem}
   .outrow .out{
     padding:4px 12px;border-radius:999px;border:1px solid rgba(43,53,112,.7);
@@ -515,7 +539,10 @@
     font-family:"Bricolage Grotesque",sans-serif;font-weight:800;letter-spacing:.08em;
     text-transform:uppercase;font-size:clamp(.95rem,2.2vh,1.2rem);color:#fff;
     border:2px solid var(--teal);background:rgba(34,211,238,.16);
-    border-radius:999px;padding:6px 20px;
+    border-radius:999px;padding:6px 20px;text-align:center;max-width:100%;
+  }
+  .q-counter .q-pill.general{
+    border-color:var(--gold);background:rgba(255,165,31,.18);color:#ffe1a1;
   }
   .q-counter .q-pill.last{
     border-color:var(--red-deep);background:rgba(225,29,72,.35);
@@ -527,6 +554,20 @@
     letter-spacing:.06em;font-size:clamp(1.05rem,2.8vh,1.5rem);color:#fecdd3;
   }
   .q-counter .q-last-note.almost{color:#ffe1a1}
+  .q-counter .q-last-note.general{color:#ffe1a1;text-align:center}
+  .theme-switch-banner{
+    margin:clamp(12px,2.4vh,22px) auto 0;max-width:760px;
+    border:2px solid var(--gold);background:rgba(255,165,31,.14);
+    border-radius:16px;padding:clamp(12px,2.2vh,18px) 20px;color:#ffe1a1;
+    box-shadow:0 0 24px rgba(255,165,31,.22);
+  }
+  .theme-switch-banner strong{
+    display:block;font-family:"Bricolage Grotesque",sans-serif;font-weight:800;
+    text-transform:uppercase;letter-spacing:.05em;
+    font-size:clamp(1.15rem,3vh,1.65rem);line-height:1.15;color:#fff;
+  }
+  .theme-switch-banner span{display:block;margin-top:4px;font-size:clamp(1rem,2.2vh,1.18rem)}
+  .badge.theme.general{color:#ffe1a1;border-color:var(--gold);background:rgba(255,165,31,.14)}
   #game .progress{margin:clamp(10px,2.2vh,20px) 0 2px}
   #game .progress i{width:clamp(16px,2.4vw,30px);height:8px}
   #game .progress i.last-dot{background:transparent;border:2px solid var(--red-deep);height:12px;width:12px;border-radius:50%}
@@ -543,6 +584,10 @@
     #game .badge{font-size:.85rem;padding:5px 10px}
     #game #rulesBadge,#game #themeBadge{display:none}
     #game .chip .n{font-size:1.7rem}
+    #game .standings.ladder{display:flex;gap:4px;padding:8px 6px}
+    #game .standings.ladder .chip{padding:6px 2px 7px}
+    #game .standings.ladder .chip .n{font-size:1.25rem}
+    #game .standings.ladder .chip .pname{font-size:.62rem;padding:2px 3px}
     #game .stage{padding:14px 14px;margin-top:10px;justify-content:safe center}
     #game .stage .question{font-size:1.45rem}
     #game .stage .hint{font-size:.95rem;margin-top:8px}
@@ -551,8 +596,14 @@
     .q-counter{margin-bottom:8px;gap:5px}
     .q-counter .q-pill{font-size:.92rem;padding:5px 14px;text-align:center}
     .q-counter .q-last-note{font-size:1rem;text-align:center}
+    .theme-switch-banner{margin-top:12px;padding:11px 13px}
+    .theme-switch-banner strong{font-size:1.08rem}
+    .theme-switch-banner span{font-size:.96rem}
     #game .btn.big{font-size:1.02rem;padding:13px 20px}
     .fs-label{display:none}
+  }
+  @media(max-width:1500px){
+    #game #rulesBadge{display:none}
   }
   @media(max-height:760px) and (min-width:701px){
     #game .stage{justify-content:safe center}
@@ -706,8 +757,8 @@
           de oudste moet ook nog uitgedaagd worden.</small>
         </div>
         <label class="field">Thema-wensen <span style="color:var(--faint);font-weight:400">(optioneel)</span>
-          <input type="text" id="themaWensen" placeholder="bv. muziek, België, sport, kerst, dieren…" />
-          <small>Leeg laten mag: dan kiest het model zelf afwisselende thema's.</small>
+          <input type="text" id="themaWensen" placeholder="bv. Disney, Pokémon, boeken, reizen, muziek, sport…" />
+          <small>Leeg laten mag: dan kiest het model zelf afwisselende thema's, van klassiek (muziek, sport) tot speciaal (Disney, spelletjes, tv-programma's…).</small>
         </label>
       </div>
     </div>
@@ -793,7 +844,10 @@
        knop rood. De vraag en alle spelers staan alleen op dit tv-scherm, dat met de knop
        <strong>“Volled scherm”</strong> schermvullend werkt zonder dat je ooit hoeft te scrollen.
        Bovenaan zie je altijd aan welke vraag van de ronde je zit, met een duidelijke melding bij de
-       voorlaatste en de laatste, beslissende vraag. De telefoons hoeven niet op hetzelfde wifi-netwerk te zitten; mobiele data werkt ook.
+       voorlaatste en de laatste, beslissende vraag. Alleen het duwduel met de laatste 2 kandidaten
+       heeft geen vragenlimiet: daar zie je een ladder van 8 vakken en speelt het door tot iemand eraf valt.
+       Zijn de themavragen van dat duel op, dan verschijnt op het tv-scherm een melding dat het verdergaat
+       met algemeen thema, zoals in de finale. De telefoons hoeven niet op hetzelfde wifi-netwerk te zitten; mobiele data werkt ook.
        De spelcode is meteen de sleutel van de kamer: alleen wie de code heeft, kan meespelen of meelezen.
        Zonder telefoons kan het ook: druk dan gewoon op de namen op dit scherm.</p>
     <div class="room-box">
@@ -938,7 +992,8 @@ function finaleNeededCount(){ return Math.ceil(config.finaleSeconds/2)+20; }
 
 /* Inzet per ronde. De laatste drie rondes liggen vast: met 4 spelers
    juist +2 / fout -2, met 3 spelers themapuzzel + duels, met 2 spelers
-   een duel. Daarna volgt de finale van plaats 5 naar 1.
+   het duwduel op een ladder van 8 vakken, zonder vragenlimiet: doorspelen
+   tot iemand eraf valt. Daarna volgt de finale van plaats 5 naar 1.
    Alle rondes daarvoor (5 of meer spelers) worden opgevuld met vier
    fases, in deze volgorde: fase 1 juist +3 / fout blijven staan (+3/0),
    fase 2 +2/0, fase 3 +1/0 en fase 4 +2/-1. Die opvulrondes worden zo
@@ -992,14 +1047,19 @@ function ruleText(r){
       "Wisselen als de laagste juist heeft of de hoogste fout zit; anders blijft alles staan. "+
       "Slechts 1 afvaller: wie na de laatste vraag op plaats 3 staat.";
   if(r.type==="duel2")
-    return "Duel tussen plaats 1 en 2: wisselen als de laagste juist heeft of de hoogste fout zit; "+
-      "hoogste juist of laagste fout betekent geen wissel. Wie op plaats 2 eindigt, valt af.";
+    return "Duwduel op een ladder van 8 vakken: de speler op plaats 1 start op vak 4, die op plaats 2 op vak 5. "+
+      "Het anagram geeft de winnaar de eerste duw. Daarna per vraag: wie juist antwoordt, schuift één vak "+
+      "richting tegenstander en duwt die mee één vak verder; wie fout antwoordt, wordt zelf één vak "+
+      "teruggeduwd (het paar schuift als geheel) en de andere speler krijgt geen tweede kans op die vraag. "+
+      "Doorspelen tot iemand links of rechts van de ladder valt — zonder vragenlimiet. Zijn de themavragen "+
+      "van deze ronde op, dan verschijnt er een melding en gaat het verder met algemeen thema, zoals in de "+
+      "finale; de app vult dan aan uit de finalevragen. Wie blijft staan, speelt de finale.";
   return "Juist antwoord: +"+r.up+" "+plural(r.up,"plaats","plaatsen")+". Fout antwoord: "+
     (r.down===0 ? "blijven staan." : "−"+r.down+" "+plural(r.down,"plaats","plaatsen")+".");
 }
 function ruleShort(r){
   if(r.type==="duel3") return "Duels om en om: 1–2, 2–3, 1–2, … · wisselen bij laagste juist of hoogste fout";
-  if(r.type==="duel2") return "Duel · wisselen bij laagste juist of hoogste fout";
+  if(r.type==="duel2") return "Duwduel · 8 vakken · juist duwt, fout terug";
   return null;
 }
 
@@ -1042,6 +1102,8 @@ function renderRules(){
     "<strong style='color:var(--ink)'>"+config.players+" spelers \u00b7 "+rounds+" "+plural(rounds,"ronde","rondes")+
     "</strong> \u00b7 per ronde eerst een anagram, daarna "+config.qPerRound+" vragen. "+
     "Wie het eerst drukt, mag antwoorden; na elke ronde valt de laatste af. "+
+    "Alleen het duwduel met 2 spelers speelt door tot iemand van de ladder valt, zonder vragenlimiet; "+
+    "zijn de themavragen daar op, dan meldt het tv-scherm de overstap naar algemeen thema, zoals in de finale. "+
     "De inzet per ronde staat hieronder.";
   var chips=[], run=null;
   rules.forEach(function(r){
@@ -1058,7 +1120,7 @@ function renderRules(){
     } else if(c.rule.type==="duel3"){
       label="<b>"+(c.rule.laatste3?"Laatste 3 \u00b7 ":"")+"3 spelers</b> \u00b7 themapuzzel + duels"; cls+=" final";
     } else {
-      label="<b>"+(c.rule.laatste3?"Laatste 3 \u00b7 ":"")+"2 spelers</b> \u00b7 duel"; cls+=" final";
+      label="<b>"+(c.rule.laatste3?"Laatste 3 \u00b7 ":"")+"2 spelers</b> \u00b7 duwduel tot iemand valt"; cls+=" final";
     }
     return '<span class="'+cls+'">'+(c.count>1?c.count+" rondes \u00b7 ":"")+label+"</span>";
   }).join('<span class="arrow" aria-hidden="true">\u2192</span>');
@@ -1068,7 +1130,7 @@ function renderRules(){
     var tr=document.createElement("tr");
     var juist, fout;
     if(r.type==="duel3"){ juist="themapuzzel → plaats 1, duels 1–2 & 2–3"; fout="wisselen bij hoogste fout"; }
-    else if(r.type==="duel2"){ juist="laagste juist = wisselen"; fout="hoogste fout = wisselen"; }
+    else if(r.type==="duel2"){ juist="duwt tegenstander 1 vak verder"; fout="zelf 1 vak teruggeduwd · geen tweede kans"; }
     else{
       juist="+"+r.up+" "+plural(r.up,"plaats","plaatsen");
       fout=r.down===0 ? "blijft staan" : "−"+r.down+" "+plural(r.down,"plaats","plaatsen");
@@ -1079,13 +1141,14 @@ function renderRules(){
       "<td>"+playersLeft+"</td>"+
       "<td class='up'>"+juist+"</td>"+
       "<td class='down'>"+fout+"</td>"+
-      "<td>"+(i===rounds-1 ? "winnaar bekend" : "laatste valt af")+"</td>";
+      "<td>"+(i===rounds-1 ? "winnaar speelt de finale" : "laatste valt af")+"</td>";
     body.appendChild(tr);
   });
   $("finaleNote").innerHTML =
     "<b>Finale:</b> de winnaar moet in <b>"+config.finaleSeconds+" seconden</b> van <b>plaats 5 naar 1</b>. "+
     "Juist is één plaats vooruit; fout of “pas” is terug naar 5. "+
-    "De vragen zijn een mix van de rondethema's; alleen de scheidsrechter ziet de antwoorden, op zijn telefoon.";
+    "De vragen zijn een mix van de rondethema's; alleen de scheidsrechter ziet de antwoorden, op zijn telefoon. "+
+    "Finalevragen die in het duwduel al gebruikt zijn, worden in de finale overgeslagen.";
   $("demoNote").textContent = config.players<=7
     ? "De voorbeeldvragen bevatten 6 thema's met 6 vragen per ronde — handig om het spel te testen of snel te spelen met maximaal 7 spelers."
     : "De voorbeeldvragen werken tot 7 spelers. Voor "+config.players+" spelers genereer je vragen met de prompt hierboven.";
@@ -1097,6 +1160,11 @@ function buildPrompt(){
   var ageB=Math.max(4,Math.min(99,parseInt($("ageTo").value,10)||70));
   var ageFrom=Math.min(ageA,ageB), ageTo=Math.max(ageA,ageB);
   var wensen=($("themaWensen").value||"").trim();
+  var themaKeuze="Meng standaardthema's (bijvoorbeeld muziek, sport, eten, film, dieren, geschiedenis, wetenschap of België) "+
+    "met specialere thema's, bijvoorbeeld boeken, tv-programma's, Disney, Pokémon, spelletjes (bord- en videogames), "+
+    "reizen of aardrijkskunde — of bedenk zelf iets originelers, zoals ruimte, uitvindingen, feestdagen, beroepen, "+
+    "kleuren of het menselijk lichaam. Kies uit deze voorbeelden hoogstens een deel en neem ze zeker niet allemaal "+
+    "letterlijk over: varieer en verras, zodat niet elke quiz met dezelfde klassieke thema's begint.";
   var lines=[
     "Maak een quiz in JSON-formaat voor het spel Switch, voor "+config.players+" spelers.",
     "",
@@ -1110,8 +1178,8 @@ function buildPrompt(){
     "  \"titel\": \"korte titel van de quiz\",",
     "  \"rondes\": [",
     "    {",
-    "      \"thema\": \"MUZIEK\",",
-    "      \"anagram\": \"KUIZEM\",",
+    "      \"thema\": \"THEMA\",",
+    "      \"anagram\": \"TMHEA\",",
     "      \"vragen\": [",
     "        { \"vraag\": \"...\", \"antwoord\": \"...\", \"alternatieven\": [\"...\"] }",
     "      ]",
@@ -1125,10 +1193,11 @@ function buildPrompt(){
     "INHOUD:",
     "- Precies "+rounds+" rondes (één per ronde van het spel), elk met een ander thema en precies "+config.qPerRound+" vragen.",
     "- Daarnaast minstens "+finaleNeededCount()+" finalevragen (finale van "+config.finaleSeconds+" seconden: seconden/2+20, zodat de vragen nooit opraken voor de tijd om is): een evenwichtige mix van uitsluitend de thema's uit de rondes hierboven (geen nieuwe thema's), kort en snel te beantwoorden, want de finalist moet 4 vragen na elkaar juist hebben.",
-    "- Het thema is telkens één woord van 4 tot 10 letters, in hoofdletters. Het anagram bevat exact dezelfde letters als het thema, door elkaar gehusseld.",
-    "- Leeftijd van de deelnemers: van "+ageFrom+" tot "+ageTo+" jaar. De jongste ("+ageFrom+") moet echt kunnen meedoen en de oudste ("+ageTo+") moet ook nog uitgedaagd worden: zet per ronde de makkelijkste vragen vooraan en de moeilijkste achteraan, verdeel de vragen over de leeftijden, en zorg dat elke leeftijdsgroep vragen heeft waarin ze kan uitblinken (ook vragen waar ouderen voordeel hebben, zoals muziek en gebeurtenissen van vroeger).",
-    "- De laatste twee rondes zijn duels (eerst met 3 spelers, daarna met 2): maak die vragen extra kort en snel te beantwoorden. De beheerder en scheidsrechter kennen de antwoorden vooraf niet; het antwoord wordt pas na het antwoorden op het scherm getoond en dan beoordeeld, dus elk antwoord moet eenduidig juist of fout te beoordelen zijn.",
-    wensen ? "- Thema-wensen: "+wensen+"." : "- Kies afwisselende thema's die voor jong en oud leuk zijn, bijvoorbeeld muziek, eten, sport, België, film, dieren, aardrijkskunde of wetenschap.",
+    "- Het thema is telkens één woord van 4 tot 10 letters, in hoofdletters en zonder accenten of leestekens (dus POKEMON, niet POKÉMON). Het anagram bevat exact dezelfde letters als het thema, door elkaar gehusseld. Het voorbeeld hierboven (THEMA → TMHEA) toont alleen het formaat: gebruik THEMA zelf niet als thema. Past een onderwerp niet in één woord van 4 tot 10 letters, kies dan een kort themawoord dat het dekt, bijvoorbeeld TELEVISIE voor tv-programma's of LANDEN voor aardrijkskunde.",
+    "- Leeftijd van de deelnemers: van "+ageFrom+" tot "+ageTo+" jaar. De jongste ("+ageFrom+") moet echt kunnen meedoen en de oudste ("+ageTo+") moet ook nog uitgedaagd worden: zet per ronde de makkelijkste vragen vooraan en de moeilijkste achteraan, verdeel de vragen over de leeftijden, en zorg dat elke leeftijdsgroep vragen heeft waarin ze kan uitblinken (ook vragen waar ouderen voordeel hebben, zoals tv, muziek en gebeurtenissen van vroeger).",
+    "- De laatste twee rondes zijn duels (eerst met 3 spelers, daarna met 2): maak die vragen extra kort en snel te beantwoorden. Het duwduel met 2 spelers speelt door tot iemand van de ladder valt, zonder vragenlimiet; zijn de vragen van die ronde op, dan vult de app aan uit de finalevragen, dus zorg dat ook die daarvoor geschikt zijn. De beheerder en scheidsrechter kennen de antwoorden vooraf niet; het antwoord wordt pas na het antwoorden op het scherm getoond en dan beoordeeld, dus elk antwoord moet eenduidig juist of fout te beoordelen zijn.",
+    wensen ? "- Thema-wensen: "+wensen+". Verwerk die wensen in de rondes; zijn er meer rondes dan wensen, vul dan aan met andere afwisselende thema's, zonder thema's te herhalen. "+themaKeuze
+           : "- Kies voor elke ronde een ander, verrassend thema dat voor jong en oud leuk is. "+themaKeuze,
     "- Taal: Nederlands (Vlaams). Geen meerkeuzevragen: elk antwoord is kort, 1 tot 4 woorden of een getal.",
     "- Vul bij elk antwoord \"alternatieven\" in met aanvaardbare varianten: synoniemen, met en zonder lidwoord, getallen als cijfer én als woord (bv. \"6\" en \"zes\").",
     "- Vermijd vragen met meerdere mogelijke antwoorden, vragen over heel recente gebeurtenissen en dubbele vragen.",
@@ -1190,10 +1259,12 @@ function validateQuiz(data){
       vragen.push({vraag:vraag,antwoord:antwoord,alternatieven:alt});
     });
     if(vragen.length>config.qPerRound){
-      if(!quizQuietCounts) warnings.push(label+" heeft "+vragen.length+" vragen; alleen de eerste "+config.qPerRound+" worden gespeeld.");
+      if(!quizQuietCounts) warnings.push(label+" heeft "+vragen.length+" vragen; alleen de eerste "+config.qPerRound+" worden gespeeld"+
+        (i===needed-1 ? ", daarna vult het duwduel aan uit de finalevragen." : "."));
       vragen=vragen.slice(0,config.qPerRound);
     } else if(vragen.length<config.qPerRound && !quizQuietCounts){
-      warnings.push(label+" heeft maar "+vragen.length+" vragen in plaats van "+config.qPerRound+"; die worden allemaal gespeeld.");
+      warnings.push(label+" heeft maar "+vragen.length+" vragen in plaats van "+config.qPerRound+"; die worden allemaal gespeeld"+
+        (i===needed-1 ? " en het duwduel vult daarna aan uit de finalevragen tot iemand valt." : "."));
     }
     cleanRounds.push({thema:thema,anagram:anagram,vragen:vragen});
   });
@@ -1416,12 +1487,15 @@ function startGame(){
     phase:"anagram-buzz",
     tried:{}, buzzer:null,
     duelPair:null, duelLabel:"",
+    pushA:null, pushB:null, pushOffset:0, pushFallen:null,
+    pushQueue:[], pushFinaleDeck:[], pushRoundCount:0, pushUsedFinale:{},
     phoneHint:"", manualJudge:false, lastMove:null,
     finalePos:5, finaleQuestions:[], finaleIndex:0, finaleSerial:0,
     finaleEndAt:0, finaleLeft:0, finaleTimer:null, finalePaused:false, finaleWon:false,
     finaleMessage:"", finaleLastSec:-1,
     refereeName:"", refereeOffline:false
   };
+  if(G.rules[0].type==="duel2") setupPushDuel();
   $("setupWrap").classList.add("hidden");
   $("joinWrap").classList.add("hidden");
   $("game").style.display="flex";
@@ -1441,8 +1515,77 @@ function stopGame(){
 }
 
 function currentRound(){ return G.quiz.rondes[G.round]; }
-function currentQuestion(){ return currentRound().vragen[G.qIndex]; }
 function currentRules(){ return G.rules[G.round]; }
+function currentQuestion(){
+  if(isPushDuel()){
+    ensurePushQuestion(G.qIndex);
+    return G.pushQueue[G.qIndex];
+  }
+  return currentRound().vragen[G.qIndex];
+}
+
+/* ---------- duwduel: laatste ronde met 2 kandidaten ----------
+   Ladder van 8 vakken. Speler A (plaats 1) start op vak 4, speler B
+   (plaats 2) op vak 5. pushOffset is de verschuiving van het paar:
+   A staat op vak 4+offset, B op vak 5+offset. Juist antwoord: de speler
+   schuift één vak richting tegenstander en duwt die mee (A juist of
+   B fout: offset +1; B juist of A fout: offset -1). Fout antwoord geeft
+   de andere speler geen tweede kans op dezelfde vraag. Bij offset +4
+   valt B rechts van de ladder, bij offset -4 valt A links eraf.
+   Er is geen vragenlimiet: doorspelen tot iemand valt. Zijn de
+   rondevragen op, dan wordt aangevuld uit de finalevragen; raakt ook
+   die voorraad op, dan worden alle vragen opnieuw geschud hergebruikt. */
+function isPushDuel(){
+  return !!(G && currentRules().type==="duel2" && G.pushA && G.pushB);
+}
+function pushPositions(){
+  return {a:4+G.pushOffset, b:5+G.pushOffset};
+}
+function setupPushDuel(){
+  G.pushA=G.order[0]; G.pushB=G.order[1];
+  G.pushOffset=0; G.pushFallen=null;
+  G.pushRoundCount=currentRound().vragen.length;
+  G.pushQueue=currentRound().vragen.slice();
+  var seen={};
+  G.pushQueue.forEach(function(q){ seen[normalize(q.vraag)]=true; });
+  G.pushFinaleDeck=shuffle(G.quiz.finale).filter(function(q){
+    var k=normalize(q.vraag);
+    if(seen[k]) return false;
+    seen[k]=true; return true;
+  });
+  G.pushUsedFinale={};
+  G.duelPair=[G.pushA,G.pushB]; G.duelLabel="Duwduel";
+}
+function ensurePushQuestion(index){
+  while(G.pushQueue.length<=index){
+    if(!G.pushFinaleDeck.length){
+      var all=G.quiz.finale.slice(), seen={}, deck=[];
+      G.quiz.rondes.forEach(function(r){ all=all.concat(r.vragen); });
+      shuffle(all).forEach(function(q){
+        var k=normalize(q.vraag);
+        if(!seen[k]){ seen[k]=true; deck.push(q); }
+      });
+      var last=G.pushQueue[G.pushQueue.length-1];
+      if(deck.length>1 && last && normalize(deck[0].vraag)===normalize(last.vraag))
+        deck.push(deck.shift());
+      G.pushFinaleDeck=deck;
+    }
+    var next=G.pushFinaleDeck.shift();
+    if(!next) break;
+    G.pushQueue.push(next);
+  }
+  var q=G.pushQueue[index];
+  if(q && index>=G.pushRoundCount) G.pushUsedFinale[normalize(q.vraag)]=true;
+}
+function isPushGeneralQuestion(){
+  return isPushDuel() && G.qIndex>=G.pushRoundCount;
+}
+function isLastPushThemeQuestion(){
+  return isPushDuel() && G.qIndex===G.pushRoundCount-1;
+}
+function isFirstPushGeneralQuestion(){
+  return isPushDuel() && G.qIndex===G.pushRoundCount;
+}
 
 function movePlayer(name, delta){
   /* delta negatief = vooruit (richting plaats 1) */
@@ -1454,7 +1597,9 @@ function movePlayer(name, delta){
 
 function renderStandings(animate){
   var box=$("standings");
-  box.className="standings"+(G.order.length>14?" many":"");
+  var ladder=isPushDuel() &&
+    ["winner","finale","finale-end"].indexOf(G.phase)<0;
+  box.className="standings"+(ladder?" ladder":(G.order.length>14?" many":""));
   var before={};
   if(animate){
     Array.prototype.forEach.call(box.children,function(ch){
@@ -1462,6 +1607,41 @@ function renderStandings(animate){
     });
   }
   box.innerHTML="";
+  if(ladder){
+    var pos=pushPositions();
+    box.setAttribute("aria-label","Duwduel-ladder van 8 vakken: "+G.pushA+" op vak "+
+      Math.max(0,pos.a)+", "+G.pushB+" op vak "+Math.min(9,pos.b)+
+      (G.pushFallen?". "+G.pushFallen+" is van de ladder gevallen.":"."));
+    for(var slot=1;slot<=8;slot++){
+      (function(slot){
+        var name=pos.a===slot?G.pushA:(pos.b===slot?G.pushB:null);
+        if(!name){
+          var empty=document.createElement("div");
+          empty.className="chip ladder-slot empty";
+          empty.setAttribute("aria-hidden","true");
+          empty.innerHTML='<span class="n">'+slot+'</span>'+
+            '<span class="pname" style="visibility:hidden">·</span>';
+          box.appendChild(empty);
+          return;
+        }
+        var chip=document.createElement("button");
+        chip.type="button";
+        chip.className="chip ladder-slot "+(name===G.pushA?"player-a":"player-b")+
+          ((slot===1||slot===8)&&!G.pushFallen?" edge-danger":"")+
+          (G.buzzer===name?" buzzed":"");
+        chip.setAttribute("data-name",name);
+        chip.title=name+" — vak "+slot+(hostAdminName===name?" (beheerder)":"");
+        chip.disabled=!canBuzz(name);
+        chip.setAttribute("aria-label","Vak "+slot+": "+name+
+          (chip.disabled?"":" — tik als "+name+" eerst drukte"));
+        chip.innerHTML='<span class="n">'+slot+'</span><span class="pname">'+esc(name)+'</span>'+
+          (hostAdminName===name?'<span class="admin-tag">beheerder</span>':"");
+        chip.addEventListener("click",function(){ onBuzz(name); });
+        box.appendChild(chip);
+      })(slot);
+    }
+  } else {
+  box.setAttribute("aria-label","Huidige plaatsen");
   G.order.forEach(function(name,i){
     var chip=document.createElement("button");
     chip.type="button";
@@ -1478,6 +1658,7 @@ function renderStandings(animate){
     chip.addEventListener("click",function(){ onBuzz(name); });
     box.appendChild(chip);
   });
+  }
   if(animate){
     Array.prototype.forEach.call(box.children,function(ch){
       var prev=before[ch.getAttribute("data-name")];
@@ -1506,17 +1687,49 @@ function renderStandings(animate){
 function questionCounterInfo(){
   var total=currentRound().vragen.length;
   var inQuestions=["buzz","answer","revealed","result"].indexOf(G.phase)>=0;
+  var unlimited=isPushDuel();
   return {total:total, current:G.qIndex+1, inQuestions:inQuestions,
-    isLast:inQuestions && G.qIndex===total-1,
-    isAlmost:inQuestions && total>1 && G.qIndex===total-2};
+    unlimited:unlimited,
+    pushThemeTotal:unlimited ? G.pushRoundCount : 0,
+    pushGeneral:unlimited && isPushGeneralQuestion(),
+    pushLastTheme:unlimited && isLastPushThemeQuestion(),
+    pushFirstGeneral:unlimited && isFirstPushGeneralQuestion(),
+    isLast:!unlimited && inQuestions && G.qIndex===total-1,
+    isAlmost:!unlimited && inQuestions && total>1 && G.qIndex===total-2};
 }
 function questionCounterHTML(){
   var info=questionCounterInfo();
   if(G.phase.indexOf("anagram")===0){
     return '<div class="q-counter"><span class="q-pill">Anagram · daarna '+
-      info.total+' '+plural(info.total,"vraag","vragen")+'</span></div>';
+      (info.unlimited ? "duwduel tot iemand valt"
+        : info.total+' '+plural(info.total,"vraag","vragen"))+'</span></div>';
   }
   if(!info.inQuestions) return "";
+  if(info.unlimited){
+    var onEdge=Math.abs(G.pushOffset)===3;
+    var ucls=G.pushFallen?" last":(onEdge||info.pushLastTheme?" almost":
+      (info.pushGeneral?" general":""));
+    var ulabel=info.pushGeneral
+      ? "Duwduel · algemeen thema · vraag "+info.current+" · tot iemand valt"
+      : "Duwduel · themavraag "+info.current+" van "+info.pushThemeTotal+" · tot iemand valt";
+    var uhtml='<div class="q-counter"><span class="q-pill'+ucls+'">'+ulabel+'</span>';
+    var unotes=[];
+    if(G.pushFallen)
+      unotes.push("Gevallen — het duel is beslist!");
+    else {
+      if(info.pushLastTheme && G.phase!=="result")
+        unotes.push("Laatste themavraag — hierna algemeen thema");
+      else if(info.pushFirstGeneral && G.phase==="buzz")
+        unotes.push("De "+info.pushThemeTotal+" themavragen zijn op — nu algemeen thema, zoals in de finale");
+      if(onEdge)
+        unotes.push(G.phase==="result" ? "Op de rand van de ladder!" :
+          "Op de rand — één duw beslist!");
+    }
+    if(unotes.length)
+      uhtml+='<span class="q-last-note'+(G.pushFallen?"":" general")+'">'+
+        unotes.join(" · ")+'</span>';
+    return uhtml+"</div>";
+  }
   var cls=info.isLast?" last":(info.isAlmost?" almost":"");
   var html='<div class="q-counter"><span class="q-pill'+cls+'">Vraag '+
     info.current+' van '+info.total+'</span>';
@@ -1536,18 +1749,34 @@ function renderGameBar(){
   if(inFinale || G.phase==="round-end"){
     qBadge.classList.add("hidden");
   } else if(G.phase.indexOf("anagram")===0){
-    qBadge.textContent="Anagram";
+    qBadge.textContent=info.unlimited?"Anagram · duwduel":"Anagram";
     qBadge.className="badge question-count";
+  } else if(info.unlimited){
+    var onEdge=Math.abs(G.pushOffset)===3;
+    qBadge.textContent=(info.pushGeneral
+        ? "Duwduel · vraag "+info.current
+        : "Duwduel · themavraag "+info.current+"/"+info.pushThemeTotal)+
+      (G.pushFallen?" · GEVALLEN":
+        (onEdge?" · OP DE RAND":
+          (info.pushLastTheme?" · LAATSTE THEMAVRAAG":" · tot iemand valt")));
+    qBadge.className="badge question-count"+
+      (G.pushFallen?" last":(onEdge||info.pushLastTheme?" almost":""));
   } else {
     qBadge.textContent="Vraag "+info.current+" van "+info.total+
       (info.isLast?" · LAATSTE":(info.isAlmost?" · voorlaatste":""));
     qBadge.className="badge question-count"+(info.isLast?" last":(info.isAlmost?" almost":""));
   }
   var theme=$("themeBadge");
-  if(!inFinale && G.phase.indexOf("anagram")!==0){
+  if(!inFinale && G.phase.indexOf("anagram")!==0 && isPushGeneralQuestion()){
+    theme.textContent="Algemeen thema · zoals in de finale";
+    theme.className="badge theme general";
+  } else if(!inFinale && G.phase.indexOf("anagram")!==0){
     theme.textContent="Thema: "+currentRound().thema;
-    theme.classList.remove("hidden");
-  } else theme.classList.add("hidden");
+    theme.className="badge theme";
+  } else {
+    theme.textContent="";
+    theme.className="badge theme hidden";
+  }
   var r=currentRules(), short=ruleShort(r);
   $("rulesBadge").innerHTML = inFinale
     ? "Juist: 1 plaats vooruit · Fout of pas: terug naar plaats 5"
@@ -1557,6 +1786,7 @@ function renderGameBar(){
 }
 
 function progressDots(){
+  if(isPushDuel()) return "";
   var total=currentRound().vragen.length, html='<div class="progress" aria-hidden="true">';
   for(var i=0;i<total;i++){
     html+='<i class="'+(i<G.qIndex?"done":(i===G.qIndex?"now":""))+
@@ -1617,7 +1847,9 @@ function renderGame(animateStandings){
       '<div class="tiles">'+r.anagram.split("").map(function(c){
         return '<span class="tile">'+esc(c)+'</span>'; }).join("")+'</div>'+
       '<p class="hint">'+(G.phoneHint?esc(G.phoneHint):
-        (currentRules().type==="duel3"
+        (currentRules().type==="duel2"
+          ? esc(G.pushA)+" en "+esc(G.pushB)+" staan tegenover elkaar op vak 4 en 5 van de ladder. Wie het themawoord als eerste weet, drukt op zijn eigen knop. Juist geraden geeft meteen de <strong>eerste duw</strong>: je schuift één vak richting tegenstander en duwt die mee. Daarna doorspelen tot iemand van de ladder valt."
+          : currentRules().type==="duel3"
           ? "Wie het themawoord als eerste weet, drukt op zijn eigen knop. Juist geraden: <strong>meteen naar plaats 1</strong>. Daarna duels om en om: 1–2, 2–3, 1–2, …"
           : "Wie het themawoord als eerste weet, drukt op zijn eigen knop. Juist geraden is <strong>1 plaats vooruit</strong>."))+'</p>'+
       '<div class="btnrow" style="justify-content:center"><button type="button" class="btn ghost" id="skipBtn">Niemand weet het — toon het thema</button></div>';
@@ -1658,7 +1890,8 @@ function renderGame(animateStandings){
       (G.duelLabel?'<p class="kicker">'+esc(G.duelLabel)+': '+esc(G.duelPair[0])+' tegen '+esc(G.duelPair[1])+'</p>':"")+
       '<p class="question">'+esc(currentQuestion().vraag)+'</p>'+progressDots()+
       '<p class="hint">'+(G.phoneHint?esc(G.phoneHint):
-        (G.duelPair ? esc(G.duelPair[0])+" en "+esc(G.duelPair[1])+", wie het antwoord weet drukt als eerste op zijn eigen knop!"
+        (isPushDuel() ? esc(G.pushA)+" en "+esc(G.pushB)+", wie het antwoord weet drukt als eerste op zijn eigen knop! Juist duwt de ander een vak verder, fout duwt jezelf terug — geen tweede kans."
+        : G.duelPair ? esc(G.duelPair[0])+" en "+esc(G.duelPair[1])+", wie het antwoord weet drukt als eerste op zijn eigen knop!"
                     : "Wie het antwoord weet, drukt als eerste op zijn eigen knop!"))+'</p>'+
       '<div class="btnrow" style="justify-content:center"><button type="button" class="btn ghost" id="skipBtn">Niemand weet het — toon het antwoord</button></div>';
     stage.innerHTML=html;
@@ -1687,6 +1920,11 @@ function renderGame(animateStandings){
       '<p class="verdict '+(res.kind==="good"?"good":(res.kind==="bad"?"bad":"neutral"))+'">'+esc(res.title)+'</p>'+
       '<p class="correct-answer">Het juiste antwoord: <strong>'+esc(res.correct)+'</strong></p>'+
       '<p class="move-note">'+esc(res.text)+'</p>'+
+      (isLastPushThemeQuestion() && !G.pushFallen
+        ? '<div class="theme-switch-banner" role="status"><strong>De '+G.pushRoundCount+
+          ' themavragen zijn op.</strong><span>Vanaf de volgende vraag spelen we met algemeen thema, '+
+          'zoals in de finale.</span></div>'
+        : "")+
       '<div class="btnrow" style="justify-content:center">'+
       '<button type="button" class="btn primary big" id="nextBtn">'+esc(res.nextLabel)+'</button></div>';
     stage.innerHTML=html;
@@ -1695,6 +1933,18 @@ function renderGame(animateStandings){
   }
   else if(G.phase==="round-end"){
     var out=G.eliminated[G.eliminated.length-1];
+    if(G.pushFallen){
+      html='<p class="kicker">Einde van het duwduel</p>'+
+        '<p class="question">'+esc(out)+' valt van de ladder!</p>'+
+        '<p class="move-note">'+esc(G.order[0])+' blijft staan en speelt de finale. '+
+        'Goed gespeeld, '+esc(out)+'! Je kijkt verder mee en kan scheidsrechter worden in de finale.</p>'+
+        '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="nextBtn">Naar de winnaar</button></div>';
+      stage.innerHTML=html;
+      $("nextBtn").addEventListener("click",nextRoundOrWinner);
+      $("nextBtn").focus();
+      broadcastState();
+      return;
+    }
     html='<p class="kicker">Einde van ronde '+(G.round+1)+'</p>'+
       '<p class="question">'+esc(out)+' staat laatste en valt af.</p>'+
       '<p class="move-note">Goed gespeeld, '+esc(out)+'! Je kijkt verder mee'+
@@ -1756,8 +2006,9 @@ function onBuzz(name){
 function setupDuelForQuestion(){
   var rule=currentRules();
   if(rule.type==="duel2"){
-    G.duelPair=G.order.slice(0,2);
-    G.duelLabel="Duel plaats 1–2";
+    if(!G.pushA) setupPushDuel();
+    G.duelPair=[G.pushA,G.pushB];
+    G.duelLabel="Duwduel";
   } else if(rule.type==="duel3"){
     /* De hele ronde duels, om en om per vraag op basis van de huidige
        plaatsen: vraag 1 plaats 1–2, vraag 2 plaats 2–3, vraag 3 weer
@@ -1787,6 +2038,7 @@ function nextRoundOrWinner(){
     G.refereeName=proposeReferee();
   } else {
     G.round++; G.qIndex=0; G.phase="anagram-buzz";
+    if(currentRules().type==="duel2") setupPushDuel();
   }
   renderGame(false);
 }
@@ -1799,7 +2051,9 @@ function revealCurrent(){
 }
 function skipCurrent(){
   if(G.phase==="anagram-buzz"){
-    revealTheme({text:"Niemand vond het thema. Geen verschuivingen."});
+    revealTheme({text:isPushDuel()
+      ? "Niemand vond het thema, dus geen eerste duw: "+G.pushA+" en "+G.pushB+" starten op vak 4 en 5."
+      : "Niemand vond het thema. Geen verschuivingen."});
   } else if(G.phase==="buzz"){
     skipQuestion();
   }
@@ -1823,7 +2077,16 @@ function judgeCurrent(good){
   if(G.phase==="anagram-revealed"){
     if(good){
       var mv;
-      if(rule.type==="duel3" || rule.type==="duel2"){
+      if(rule.type==="duel2"){
+        if(!G.pushA) setupPushDuel();
+        var otherA=who===G.pushA?G.pushB:G.pushA;
+        G.pushOffset+=who===G.pushA?1:-1;
+        var posA=pushPositions();
+        sndGood();
+        revealTheme({text:"Juist geraden door "+who+"! "+who+" geeft de eerste duw: "+
+          who+" schuift naar vak "+(who===G.pushA?posA.a:posA.b)+
+          " en duwt "+otherA+" naar vak "+(otherA===G.pushA?posA.a:posA.b)+"."});
+      } else if(rule.type==="duel3"){
         mv=movePlayer(who, -G.order.indexOf(who));
         sndGood();
         revealTheme({text:"Juist geraden door "+who+"! "+moveText(who,mv.from,mv.to,true)});
@@ -1834,13 +2097,54 @@ function judgeCurrent(good){
       }
     } else {
       sndBad();
-      revealTheme({text:who+" zat fout. Het thema is onthuld, zonder verschuiving."});
+      revealTheme({text:rule.type==="duel2"
+        ? who+" zat fout. Het thema is onthuld, zonder eerste duw: "+
+          G.pushA+" en "+G.pushB+" starten op vak 4 en 5."
+        : who+" zat fout. Het thema is onthuld, zonder verschuiving."});
     }
     return;
   }
   if(G.phase!=="revealed") return;
   var q=currentQuestion();
-  if(rule.type==="duel3" || rule.type==="duel2"){
+  if(rule.type==="duel2"){
+    if(!G.pushA) setupPushDuel();
+    var other=who===G.pushA?G.pushB:G.pushA;
+    /* Juist: richting tegenstander duwen. Fout: zelf teruggeduwd worden.
+       De andere speler krijgt geen tweede kans op deze vraag. */
+    G.pushOffset+=(who===G.pushA)===(!!good)?1:-1;
+    G.pushFallen=G.pushOffset>=4?G.pushB:(G.pushOffset<=-4?G.pushA:null);
+    var pos=pushPositions();
+    var whoPos=who===G.pushA?pos.a:pos.b;
+    var otherPos=other===G.pushA?pos.a:pos.b;
+    var text2;
+    if(G.pushFallen){
+      var winner=G.pushFallen===G.pushA?G.pushB:G.pushA;
+      var winnerPos=winner===G.pushA?pos.a:pos.b;
+      text2=good
+        ? who+" duwt "+G.pushFallen+" van de ladder! "+winner+
+          " blijft staan op vak "+winnerPos+" en speelt de finale."
+        : who+" wordt van de ladder geduwd! "+winner+
+          " blijft staan op vak "+winnerPos+" en speelt de finale.";
+    } else if(good){
+      text2=who+" schuift naar vak "+whoPos+" en duwt "+other+" naar vak "+otherPos+".";
+    } else {
+      text2=who+" wordt teruggeduwd naar vak "+whoPos+"; "+other+
+        " schuift mee naar vak "+otherPos+". Geen tweede kans voor "+other+" op deze vraag.";
+    }
+    if(!G.pushFallen && Math.abs(G.pushOffset)===3){
+      var edgePlayer=G.pushOffset===3?G.pushB:G.pushA;
+      text2+=" "+edgePlayer+" staat op de rand: één duw beslist!";
+    }
+    if(good) sndGood(); else sndBad();
+    G.lastMove={kind:good?"good":"bad",
+      title:good?"Juist, "+who+"!":"Fout, "+who,
+      correct:q.antwoord, text:text2,
+      nextLabel:nextLabel(), advance:true};
+    G.phase="result"; renderGame(true); flashStage(good?"good":"bad");
+    if(G.pushFallen) confettiBurst(false);
+    return;
+  }
+  if(rule.type==="duel3"){
     var pair=G.duelPair.slice();
     var higher=G.order.indexOf(pair[0])<G.order.indexOf(pair[1])?pair[0]:pair[1];
     var lower=higher===pair[0]?pair[1]:pair[0];
@@ -1883,16 +2187,48 @@ function revealTheme(move){
 }
 function skipQuestion(){
   var q=currentQuestion(), rule=currentRules();
+  var skipText;
+  if(rule.type==="duel2"){
+    var posS=pushPositions();
+    skipText="Geen duw deze vraag: "+G.pushA+" en "+G.pushB+
+      " blijven op vak "+posS.a+" en "+posS.b+".";
+  } else {
+    skipText=rule.type==="normal" ? "Geen verschuivingen deze vraag." : "Geen wissel deze vraag.";
+  }
   G.lastMove={kind:"neutral",title:"Niemand wist het",correct:q.antwoord,
-    text:(rule.type==="normal" ? "Geen verschuivingen deze vraag." : "Geen wissel deze vraag."),
+    text:skipText,
     nextLabel:nextLabel(), advance:true};
   G.phase="result"; renderGame(false);
 }
 function nextLabel(){
+  if(isPushDuel()){
+    if(G.pushFallen) return "Naar de winnaar";
+    if(isLastPushThemeQuestion()) return "Naar algemeen thema";
+    return "Volgende vraag";
+  }
   return G.qIndex>=currentRound().vragen.length-1 ? "Naar de afvaller" : "Volgende vraag";
 }
 function advanceAfterResult(){
   G.tried={}; G.buzzer=null; G.phoneHint="";
+  if(isPushDuel()){
+    if(G.pushFallen){
+      var fallen=G.pushFallen;
+      G.order=[fallen===G.pushA?G.pushB:G.pushA];
+      G.eliminated.push(fallen);
+      G.duelPair=null; G.duelLabel="";
+      G.phase="round-end";
+      renderGame(true);
+      sndFanfare();
+    } else {
+      /* Doorspelen tot iemand valt: geen vragenlimiet. currentQuestion()
+         vult aan uit de finalevragen als de rondevragen op zijn. */
+      G.qIndex++;
+      setupDuelForQuestion();
+      G.phase="buzz";
+      renderGame(false);
+    }
+    return;
+  }
   if(G.qIndex>=currentRound().vragen.length-1){
     var out=G.order[G.order.length-1];
     G.order=G.order.slice(0,-1);
@@ -1935,19 +2271,23 @@ function proposeReferee(){
 /* ---------- finale ---------- */
 function buildFinalePool(){
   /* Finalevoorraad: eerst de finalevragen (mix van de rondethema's), aangevuld
-     met alle rondevragen. Raakt de voorraad op, dan wordt alles opnieuw
-     geschud hergebruikt — de vragen raken dus nooit op voor de timer afloopt. */
-  var seen={}, pool=[];
-  shuffle(G.quiz.finale).forEach(function(q){
+     met alle rondevragen. Vragen die in het duwduel al uit de finalevoorraad
+     kwamen, worden overgeslagen zodat ze niet meteen terugkomen. Raakt de
+     voorraad op, dan wordt alles opnieuw geschud hergebruikt — de vragen
+     raken dus nooit op voor de timer afloopt. */
+  var seen={}, pool=[], skipped=[];
+  function addToPool(q){
     var k=normalize(q.vraag);
-    if(!seen[k]){ seen[k]=true; pool.push(q); }
-  });
+    if(seen[k]) return;
+    seen[k]=true;
+    if(G.pushUsedFinale && G.pushUsedFinale[k]) skipped.push(q);
+    else pool.push(q);
+  }
+  shuffle(G.quiz.finale).forEach(addToPool);
   var roundQs=[];
   G.quiz.rondes.forEach(function(r){ roundQs=roundQs.concat(r.vragen); });
-  shuffle(roundQs).forEach(function(q){
-    var k=normalize(q.vraag);
-    if(!seen[k]){ seen[k]=true; pool.push(q); }
-  });
+  shuffle(roundQs).forEach(addToPool);
+  if(pool.length<20) pool=pool.concat(skipped);
   return pool;
 }
 function startFinale(){
@@ -2238,6 +2578,10 @@ function publicState(){
     phase:G.phase, roster:rosterNames(), order:G.order.slice(), eliminated:G.eliminated.slice(),
     claims:hostClaims, adminName:hostAdminName, refereeName:G.refereeName,
     round:G.round, rounds:G.quiz.rondes.length, qIndex:G.qIndex, qTotal:currentRound().vragen.length,
+    pushDuel:isPushDuel(), pushOffset:G.pushOffset||0,
+    pushThemeTotal:isPushDuel()?G.pushRoundCount:0,
+    pushGeneralTheme:isPushGeneralQuestion(),
+    pushA:G.pushA||"", pushB:G.pushB||"", pushFallen:G.pushFallen||"",
     theme:(G.phase.indexOf("anagram")===0 && G.phase!=="anagram-result") ? "" : currentRound().thema,
     anagram:G.phase.indexOf("anagram")===0 ? currentRound().anagram : "",
     question:["buzz","answer","revealed"].indexOf(G.phase)>=0 ? currentQuestion().vraag : "",
