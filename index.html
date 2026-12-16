@@ -736,8 +736,6 @@
     font-family:"Outfit",sans-serif;font-size:clamp(1rem,4.6vw,1.3rem);font-weight:700;
     line-height:1.3;max-width:92%;
   }
-  .own-buzz.listening{border-color:var(--gold);cursor:default;
-    box-shadow:0 8px 0 rgba(3,10,46,.6),0 0 30px rgba(255,165,31,.55)}
   .own-buzz.duel-out{
     background:repeating-linear-gradient(45deg,#16235c 0 16px,#101b4a 16px 32px);
     border-color:var(--line);border-style:dashed;color:var(--faint);box-shadow:none;
@@ -969,6 +967,12 @@
     <p class="sub" style="margin:16px 0 0"><strong style="color:var(--ink)">Beheerder:</strong> één speler kiest
        “Ik ben beheerder” en krijgt naast zijn drukknop vaste knoppen: “Antwoord tonen” en “Juist” / “Fout”.
        In de finale is hij scheidsrechter; speelt hij die zelf, dan neemt iemand anders het over.</p>
+    <p class="sub" style="margin:10px 0 0"><strong style="color:var(--ink)">Stemgeluid op de tv?</strong>
+       “Cast media to device” in Edge stuurt de computerstem niet mee. Gebruik in plaats daarvan het
+       draadloze scherm van Windows (<strong style="color:var(--ink)">Win+K</strong>, dupliceren, en zet de
+       geluidsuitvoer op de tv), een <strong style="color:var(--ink)">HDMI-kabel</strong>, of open deze pagina
+       rechtstreeks in de <strong style="color:var(--ink)">browser van de tv</strong>. In Chrome kan het ook
+       door dit tabblad te casten met “Tabbladgeluid delen” aangevinkt.</p>
     <p class="sub" style="margin:10px 0 0">Laat dit tabblad open tijdens het spel. Telefoon weggevallen
        of opnieuw inloggen na een pauze? Scan de QR-code op het pauzescherm of bij de start van de
        volgende ronde en tik je eigen naam aan.</p>
@@ -1615,15 +1619,23 @@ function dedupeQuizForGame(quiz){
   return {titel:quiz.titel, rondes:rounds, finale:finale};
 }
 
-/* ---------- vraag voorlezen (alleen als geluid aan staat) ----------
-   Tijdens het voorlezen kan niemand drukken: niet op de telefoon, niet op
-   het tv-scherm en niet met het toetsenbord. Pas als de vraag helemaal
-   voorgelezen is, gaan de drukknoppen open. */
-function speechAvailable(){
-  return soundOn && ("speechSynthesis" in window) &&
-    typeof SpeechSynthesisUtterance!=="undefined";
-}
+/* ---------- stem: vragen voorlezen + presentator (als geluid aan staat) ----------
+   Drukken mag zodra de vraag wordt voorgelezen; niemand hoeft te wachten
+   tot ze helemaal klaar is. Wie drukt, stopt het voorlezen meteen.
+
+   De stem wordt als gewoon paginageluid afgespeeld (een <audio>-element
+   met een Nederlands TTS-bestand), net als de piepjes. Daardoor gaat ze
+   bij het casten van dit tabblad mee naar de tv. De ingebouwde
+   computerstem van de browser (speechSynthesis) doet dat niet: die speelt
+   buiten de pagina om en blijft op de laptop. Die dient hier alleen als
+   terugval als het TTS-bestand niet laadt (bv. geen internet). */
+function speechAvailable(){ return soundOn; }
+var voiceAudio=null, voiceToken=0, voiceAudioFailures=0;
 function cancelSpeech(){
+  voiceToken++;
+  if(voiceAudio){
+    try{ voiceAudio.pause(); voiceAudio.removeAttribute("src"); voiceAudio.load(); }catch(e){}
+  }
   try{ if("speechSynthesis" in window) speechSynthesis.cancel(); }catch(e){}
   if(G) G.reading=false;
 }
@@ -1633,59 +1645,136 @@ function finishReading(serial){
     renderGame(false);
   }
 }
-function makeUtterance(text){
+/* Enthousiasme per soort zin: presentator het levendigst, de finale snel
+   (de klok loopt), de gewone vraag iets rustiger zodat ze duidelijk blijft.
+   Bij het TTS-bestand tilt een hogere afspeelsnelheid zonder
+   toonhoogtebehoud ook de stem omhoog; bij de terugvalstem doen pitch en
+   rate dat. */
+var VOICE_STYLE={
+  question:{rate:1.07,pitch:1.18,synthRate:1.04},
+  presenter:{rate:1.13,pitch:1.3,synthRate:1.1},
+  finale:{rate:1.12,pitch:1.25,synthRate:1.1}
+};
+function makeUtterance(text, style){
   var u=new SpeechSynthesisUtterance(text);
-  u.lang="nl-BE"; u.rate=1; u.pitch=1;
+  u.lang="nl-BE"; u.rate=style.synthRate; u.pitch=style.pitch;
   var voices=speechSynthesis.getVoices()||[];
   var nl=voices.filter(function(v){ return /^nl/i.test(v.lang||""); });
   var pick=nl.filter(function(v){ return /nl[-_]BE/i.test(v.lang||""); })[0]||nl[0];
   if(pick) u.voice=pick;
   return u;
 }
-/* Dezelfde Vlaams/Nederlandse computerstem als presentator: ronde inleiden,
-   thema onthullen, afvaller en winnaar benoemen. Presentatorzinnen blokkeren
-   het drukken niet; alleen het voorlezen van de vraag doet dat. */
-function speakPresenter(text){
-  if(!speechAvailable() || (G && G.reading)) return;
+function synthSpeak(text, style, token, done){
+  if(!("speechSynthesis" in window) ||
+     typeof SpeechSynthesisUtterance==="undefined"){ done(); return; }
   try{
-    var u=makeUtterance(text);
+    var u=makeUtterance(text, style);
+    u.onend=function(){ if(token===voiceToken) done(); };
+    u.onerror=function(){ if(token===voiceToken) done(); };
     speechSynthesis.cancel();
     setTimeout(function(){
-      if(G && G.reading) return;
-      try{ speechSynthesis.speak(u); }catch(e){}
+      if(token!==voiceToken) return;
+      try{ speechSynthesis.speak(u); }catch(e){ done(); }
     },60);
-  }catch(e){}
+  }catch(e){ done(); }
+}
+/* Het TTS-bestand aanvaardt hoogstens 200 tekens: lange zinnen worden op
+   zinsgrenzen (en anders op komma's of spaties) in stukken geknipt en
+   na elkaar afgespeeld. */
+function chunkForVoice(text){
+  var parts=String(text).match(/[^.!?…]+[.!?…]*/g)||[String(text)];
+  var chunks=[], cur="";
+  function push(s){ if(s.trim()) chunks.push(s.trim()); }
+  parts.forEach(function(part){
+    part=part.trim();
+    while(part.length>180){
+      var cut=part.lastIndexOf(",",180);
+      if(cut<60) cut=part.lastIndexOf(" ",180);
+      if(cut<60) cut=180;
+      if(cur){ push(cur); cur=""; }
+      push(part.slice(0,cut+1));
+      part=part.slice(cut+1).trim();
+    }
+    if((cur+" "+part).trim().length>180){ push(cur); cur=part; }
+    else cur=(cur+" "+part).trim();
+  });
+  push(cur);
+  return chunks.length?chunks:[String(text)];
+}
+function speakText(text, kind, onDone){
+  if(!soundOn){ if(onDone) onDone(); return; }
+  var style=VOICE_STYLE[kind]||VOICE_STYLE.presenter;
+  var wasReading=!!(G && G.reading);
+  cancelSpeech();
+  if(wasReading && G) G.reading=true; /* de nieuwe zin ís het voorlezen */
+  var token=voiceToken, finished=false;
+  function done(){
+    if(finished) return; finished=true;
+    if(onDone) onDone();
+  }
+  /* Veiligheid: als het einde-signaal uitblijft, rondt de zin toch af. */
+  setTimeout(function(){ if(token===voiceToken) done(); },
+    Math.min(45000, text.length*90/style.rate+3500));
+  if(voiceAudioFailures>=2){ synthSpeak(text, style, token, done); return; }
+  var chunks=chunkForVoice(text);
+  if(!voiceAudio) voiceAudio=new Audio();
+  voiceAudio.volume=1;
+  try{ voiceAudio.preservesPitch=false; }catch(e){}
+  (function playChunk(i){
+    if(token!==voiceToken) return;
+    if(i>=chunks.length){ voiceAudioFailures=0; done(); return; }
+    var chunkFailed=false;
+    voiceAudio.onended=function(){ if(token===voiceToken) playChunk(i+1); };
+    voiceAudio.onerror=function(){
+      if(token!==voiceToken || chunkFailed) return;
+      chunkFailed=true;
+      voiceAudioFailures++;
+      /* Eerste stuk mislukt: hele zin met de terugvalstem. Later stuk:
+         alleen de rest, zodat er niets herhaald wordt. */
+      synthSpeak(chunks.slice(i).join(" "), style, token, done);
+    };
+    voiceAudio.src="https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=nl&q="+
+      encodeURIComponent(chunks[i]);
+    voiceAudio.playbackRate=style.rate;
+    var p=voiceAudio.play();
+    if(p && p.catch) p.catch(function(){
+      if(token===voiceToken && voiceAudio.onerror) voiceAudio.onerror();
+    });
+  })(0);
+}
+/* Dezelfde stem als presentator: ronde inleiden, thema onthullen,
+   afvaller en winnaar benoemen. Een presentatorzin onderbreekt het
+   voorlezen van een vraag niet. */
+function speakPresenter(text){
+  if(!speechAvailable() || (G && G.reading)) return;
+  speakText(text, "presenter");
 }
 function announceRoundIntro(){
   if(!G) return;
   var rule=currentRules(), line;
   if(rule.type==="duel3")
-    line="Ronde "+(G.round+1)+": duel. Nog drie spelers. Eerst het anagram, daarna duels om en om: "+
+    line="Daar gaan we! Ronde "+(G.round+1)+": duel! Nog drie spelers. Eerst het anagram, daarna duels om en om: "+
       "plaats één tegen twee, dan plaats twee tegen drie. Alleen de twee duelspelers mogen drukken.";
   else if(rule.type==="duel2")
-    line="Ronde "+(G.round+1)+": duwen. Nog twee spelers op een ladder van acht vakken. "+
-      "Duw elkaar van de ladder; wie blijft staan, speelt de finale.";
+    line="Daar gaan we! Ronde "+(G.round+1)+": duwen! Nog twee spelers op een ladder van acht vakken. "+
+      "Duw elkaar van de ladder; wie blijft staan, speelt de finale!";
   else
-    line="Ronde "+(G.round+1)+": "+roundTitle(rule)+". Nog "+G.order.length+" spelers. "+
+    line="Daar gaan we! Ronde "+(G.round+1)+": "+roundTitle(rule)+"! Nog "+G.order.length+" spelers. "+
       "Juist antwoord is "+rule.up+" "+plural(rule.up,"plaats","plaatsen")+" vooruit"+
       (rule.down===0?", fout is blijven staan.":", fout is "+rule.down+" "+plural(rule.down,"plaats","plaatsen")+" terug.");
   speakPresenter(line);
 }
 function speakQuestion(text, serial){
-  var done=false;
-  function finish(){ if(!done){ done=true; finishReading(serial); } }
-  try{
-    var u=makeUtterance(text);
-    u.onend=finish; u.onerror=finish;
-    speechSynthesis.cancel();
-    setTimeout(function(){
-      if(!G || G.questionSerial!==serial || G.phase!=="buzz" || !G.reading) return;
-      try{ speechSynthesis.speak(u); }catch(e){ finish(); }
-    },60);
-    /* Veiligheid: als het einde-signaal uitblijft, gaan de knoppen toch open. */
-    var estimate=Math.min(30000, Math.max(4000, text.length*95+2500));
-    setTimeout(finish, estimate);
-  }catch(e){ finish(); }
+  speakText(text, "question", function(){ finishReading(serial); });
+}
+/* Ook de finalevragen worden voorgelezen, terwijl de klok loopt. */
+function speakFinaleQuestion(force){
+  if(!G || G.phase!=="finale" || G.finalePaused || !speechAvailable()) return;
+  if(!force && G.finaleSpokenSerial===G.finaleSerial) return;
+  var q=finaleQuestion();
+  if(!q) return;
+  G.finaleSpokenSerial=G.finaleSerial;
+  speakText(q.vraag, "finale");
 }
 function startReadingCurrent(){
   if(!G || G.phase!=="buzz") return;
@@ -1694,8 +1783,9 @@ function startReadingCurrent(){
   renderGame(false);
   speakQuestion(currentQuestion().vraag, G.questionSerial);
 }
-/* Naar een nieuwe vraag: duel bepalen, vraag als gesteld markeren,
-   voorlezen als geluid aan staat, daarna pas drukken. */
+/* Naar een nieuwe vraag: duel bepalen, vraag als gesteld markeren en
+   voorlezen als geluid aan staat. Drukken mag meteen, ook tijdens het
+   voorlezen. */
 function enterBuzz(){
   setupDuelForQuestion();
   var q=currentQuestion();
@@ -1815,7 +1905,7 @@ function startGame(){
     phoneHint:"", manualJudge:false, lastMove:null,
     finalePos:5, finaleQuestions:[], finaleIndex:0, finaleSerial:0,
     finaleEndAt:0, finaleLeft:0, finaleTimer:null, finalePaused:false, finaleWon:false,
-    finaleMessage:"", finaleLastSec:-1,
+    finaleMessage:"", finaleLastSec:-1, finaleSpokenSerial:0,
     refereeName:"", refereeOffline:false
   };
   if(G.rules[0].type==="duel2") setupPushDuel();
@@ -2129,7 +2219,7 @@ function progressDots(){
   return html+"</div>";
 }
 function canBuzz(name){
-  if(!G || G.reading || (G.phase!=="buzz" && G.phase!=="anagram-buzz")) return false;
+  if(!G || (G.phase!=="buzz" && G.phase!=="anagram-buzz")) return false;
   if(G.order.indexOf(name)<0 || G.tried[name]) return false;
   if(G.phase==="buzz" && G.duelPair && G.duelPair.indexOf(name)<0) return false;
   return true;
@@ -2199,7 +2289,7 @@ function renderGame(animateStandings){
         '<span>Doorspelen: <b>tot iemand valt</b></span>';
     } else {
       uitleg="Nog "+G.order.length+" spelers. Anagram juist = 1 plaats vooruit. Daarna "+totalQ+" "+
-        plural(totalQ,"vraag","vragen")+": iedereen mag drukken zodra de vraag voorgelezen is. "+
+        plural(totalQ,"vraag","vragen")+": iedereen mag drukken zodra de vraag wordt voorgelezen. "+
         "Na de laatste vraag valt wie laatste staat af.";
       punten='<span class="good">Juist: <b>+'+rule.up+" "+plural(rule.up,"plaats","plaatsen")+'</b></span>'+
         '<span class="bad">Fout: <b>'+(rule.down===0?"blijft staan":"−"+rule.down+" "+plural(rule.down,"plaats","plaatsen"))+'</b></span>'+
@@ -2209,7 +2299,7 @@ function renderGame(animateStandings){
       '<p class="big-name">'+esc(roundTitle(rule))+'</p>'+
       '<p class="move-note" style="max-width:820px">'+uitleg+'</p>'+
       '<div class="intro-points">'+punten+'</div>'+
-      '<p class="hint">Drukken kan pas na het voorlezen. Wie drukt, heeft 5 seconden om te antwoorden.</p>'+
+      '<p class="hint">Drukken mag zodra de vraag wordt voorgelezen — je hoeft niet te wachten tot ze helemaal klaar is. Wie drukt, heeft 5 seconden om te antwoorden.</p>'+
       rejoinBarHTML()+
       '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="nextBtn">Toon het anagram</button></div>';
     stage.innerHTML=html;
@@ -2304,7 +2394,7 @@ function renderGame(animateStandings){
       (G.duelLabel?'<p class="kicker">'+esc(G.duelLabel)+': '+esc(G.duelPair[0])+' tegen '+esc(G.duelPair[1])+'</p>':"")+
       '<p class="question">'+esc(currentQuestion().vraag)+'</p>'+progressDots()+
       (G.reading
-        ? '<div><span class="reading-note"><span class="pulse-dot"></span>Luister… de vraag wordt voorgelezen. Drukken kan pas daarna.</span></div>'
+        ? '<div><span class="reading-note"><span class="pulse-dot"></span>De vraag wordt voorgelezen — drukken mag al!</span></div>'
         : "")+
       '<p class="hint">'+(G.phoneHint?esc(G.phoneHint):
         (G.duelPair
@@ -2435,6 +2525,7 @@ function renderGame(animateStandings){
 /* ---------- verloop: drukken, tonen, beoordelen ---------- */
 function onBuzz(name){
   if(!canBuzz(name)) return;
+  cancelSpeech(); /* gedrukt tijdens het voorlezen: de stem stopt meteen */
   G.buzzer=name; G.phoneHint=""; sndBuzz();
   G.phase = G.phase==="anagram-buzz" ? "anagram-answer" : "answer";
   startAnswerTimer();
@@ -2763,6 +2854,7 @@ function resumeGame(){
     G.finaleTimer=setInterval(tickFinale,100);
   }
   renderGame(false);
+  if(G.phase==="finale") speakFinaleQuestion(true); /* pauze brak het voorlezen af */
 }
 function pushExhaustedWinner(name){
   var loser=name===G.pushA?G.pushB:G.pushA;
@@ -2855,7 +2947,7 @@ function loadSaveData(data){
     finaleIndex:gm.finaleIndex||0, finaleSerial:gm.finaleSerial||0,
     finaleEndAt:0, finaleLeft:gm.finaleLeft||config.finaleSeconds*1000,
     finaleTimer:null, finalePaused:!!gm.finalePaused, finaleWon:!!gm.finaleWon,
-    finaleMessage:gm.finaleMessage||"", finaleLastSec:-1,
+    finaleMessage:gm.finaleMessage||"", finaleLastSec:-1, finaleSpokenSerial:0,
     refereeName:gm.refereeName||"", refereeOffline:false, refereeSentSerial:0
   };
   resumePending=true;
@@ -3017,6 +3109,7 @@ function startFinale(){
   G.finaleTimer=setInterval(tickFinale,100);
   if(!G.finaleQuestions.length){ G.finaleExhausted=true; endFinale(false); return; }
   renderGame(false);
+  speakFinaleQuestion();
   if(!G.refereeName) focusAnswer();
 }
 function tickFinale(){
@@ -3100,6 +3193,7 @@ function resumeFinale(name){
   G.finalePaused=G.refereeOffline;
   if(!G.finalePaused) G.finaleEndAt=Date.now()+G.finaleLeft;
   renderGame(false);
+  speakFinaleQuestion(); /* was de vraag nog niet voorgelezen, dan nu */
   if(!G.refereeName && !G.finalePaused) focusAnswer();
 }
 function judgeFinale(given, manual){
@@ -3110,6 +3204,7 @@ function judgeFinale(given, manual){
 }
 function manualJudgeFinale(given){
   var q=finaleQuestion(); if(!q) return;
+  cancelSpeech();
   G.finalePaused=true; G.manualJudge=true;
   G.finaleLeft=Math.max(0,G.finaleEndAt-Date.now());
   $("stage").innerHTML=
@@ -3144,6 +3239,7 @@ function finaleStep(good, message){
   markUsed(G.finaleQuestions[G.finaleIndex]);
   G.finaleMessage=message+" "+G.order[0]+" staat op plaats "+G.finalePos+".";
   renderFinaleStage();
+  speakFinaleQuestion();
   flashStage(good?"good":"bad");
   if(!G.refereeName) focusAnswer();
 }
@@ -3865,14 +3961,9 @@ function ownBuzzStatusText(st){
   if(st.phase==="anagram-buzz") return "Raad het thema — druk als je het weet";
   if(st.phase==="buzz"){
     if(playerBuzzPending) return "Gedrukt…";
-    if(st.reading){
-      if(duelIn) return "Luister… jij speelt dit duel — drukken kan na de vraag";
-      if(duelOut) return "Luister… jij speelt dit duel NIET mee — wacht op de volgende vraag";
-      return "Luister… de vraag wordt voorgelezen";
-    }
-    if(duelIn) return "Jij speelt dit duel — druk als je het weet!";
+    if(duelIn) return "Jij speelt dit duel — druk zodra je het weet!";
     if(duelOut) return "Je speelt dit duel niet mee — wacht op de volgende vraag";
-    return "Druk als je het antwoord weet!";
+    return "Druk zodra je het antwoord weet!";
   }
   if(st.phase==="answer" || st.phase==="anagram-answer"){
     if(st.buzzer===playerName)
@@ -3901,14 +3992,13 @@ function ownBuzzHTML(st){
   var duelOut=(st.phase==="buzz" && st.duelPair && st.duelPair.indexOf(playerName)<0);
   var duelIn=(st.phase==="buzz" && st.duelPair && st.duelPair.indexOf(playerName)>=0);
   var canPress=inOrder && (st.phase==="buzz"||st.phase==="anagram-buzz") &&
-    !st.reading && !tried && !duelOut && !st.buzzer && !playerBuzzPending && !playerDisconnected;
+    !tried && !duelOut && !st.buzzer && !playerBuzzPending && !playerDisconnected;
   var cls;
   if(st.buzzer && st.buzzer===playerName)
     cls=st.answerTimeUp?"time-up":"green";
   else if(st.buzzer) cls="red";
   else if(playerBuzzPending) cls="pending";
   else if(duelOut) cls="duel-out";
-  else if(st.phase==="buzz" && st.reading) cls="listening"+(duelIn?" duel-in":"");
   else if(canPress) cls="ready"+(duelIn?" duel-in":"");
   else cls="waiting";
   var status=ownBuzzStatusText(st);
@@ -3980,8 +4070,7 @@ function phoneControlsHTML(st, meAdmin){
     else if(st.phase==="anagram-buzz" || st.phase==="buzz"){
       primary='<button type="button" class="btn primary primary-action" disabled>'+
         (st.reading?"Vraag wordt voorgelezen…":"Antwoord tonen")+'</button>';
-      bottom='<div class="bottom-row"><button type="button" class="btn ghost" data-admin="skip"'+
-        (st.reading?" disabled":"")+'>'+
+      bottom='<div class="bottom-row"><button type="button" class="btn ghost" data-admin="skip">'+
         "Niemand weet het — toon het "+(st.phase==="anagram-buzz"?"thema":"antwoord")+"</button></div>";
     }
     else if(st.phase==="anagram-answer" || st.phase==="answer"){
@@ -4279,6 +4368,8 @@ $("soundBtn").addEventListener("click",function(){
   } else if(G && G.phase==="buzz" && !G.buzzer &&
             G.readDoneSerial!==G.questionSerial){
     startReadingCurrent();
+  } else if(G && G.phase==="finale"){
+    speakFinaleQuestion(true);
   }
 });
 
