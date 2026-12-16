@@ -220,7 +220,7 @@
     background:linear-gradient(180deg,#0d2260,#071238);
     border:2px solid rgba(34,211,238,.5);font-weight:700;text-align:center;
     box-shadow:0 0 16px rgba(34,211,238,.16),inset 0 -16px 22px rgba(34,211,238,.08);
-    transition:border-color .2s ease,background .2s ease,opacity .2s ease;will-change:transform
+    transition:border-color .2s ease,background .2s ease,opacity .2s ease
   }
   .chip .n{
     font-family:"Bricolage Grotesque",sans-serif;font-weight:800;line-height:.95;
@@ -699,6 +699,22 @@
   .chip.duel-in .chip-tag{color:var(--gold)}
   .chip.duel-out{opacity:.38;border-style:dashed}
   .chip.duel-out .chip-tag{color:var(--faint)}
+  /* Plaatswissel: geen schuifanimatie (die bevroor bij casten middenin,
+     met namen op elkaar op de tv), alleen even oplichten op de nieuwe
+     plek. De eindstand staat er meteen. */
+  .chip.moved-up{animation:movedUpGlow .95s ease-out}
+  .chip.moved-down{animation:movedDownGlow .95s ease-out}
+  @keyframes movedUpGlow{
+    0%{box-shadow:0 0 0 3px var(--gold),0 0 34px rgba(255,165,31,.95),inset 0 -16px 22px rgba(255,165,31,.35)}
+    100%{box-shadow:0 0 16px rgba(34,211,238,.16),inset 0 -16px 22px rgba(34,211,238,.08)}
+  }
+  @keyframes movedDownGlow{
+    0%{box-shadow:0 0 0 3px var(--red),0 0 34px rgba(244,63,94,.9),inset 0 -16px 22px rgba(225,29,72,.35)}
+    100%{box-shadow:0 0 16px rgba(34,211,238,.16),inset 0 -16px 22px rgba(34,211,238,.08)}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .chip.moved-up,.chip.moved-down{animation:none}
+  }
   .reading-note{
     display:inline-flex;align-items:center;gap:9px;margin:14px auto 0;
     border:2px solid var(--gold);background:rgba(255,165,31,.14);color:#ffe1a1;
@@ -1050,7 +1066,12 @@
          <strong>Mi Cast / Miracast heeft geen web-API</strong> — een webpagina kan die dus niet rechtstreeks
          kiezen, en Win+K vindt hem vaak ook niet. Voor Mi Cast blijft
          <strong>“Cast media to device” in Edge</strong> de route; de stem is nu gewoon paginageluid
-         (net als de piepjes), dus die gaat dan mee naar de tv. Test dat vooraf met de testknop.</p>
+         (net als de piepjes), dus die gaat dan mee naar de tv. Test dat vooraf met de testknop.
+         Engelse titels in een vraag of antwoord leest de stem in het Engels voor — Franse en Duitse
+         titels ook in die taal — terwijl de rest van de zin Nederlands blijft.
+         Lagen de namen bovenaan tijdens een plaatswissel even op elkaar op de tv?
+         Dat was de lagere beeldverversing van het casten, die de schuifanimatie middenin bevroor.
+         Er wordt nu niet meer geschoven: de nieuwe volgorde staat meteen goed en wie wisselde licht even op.</p>
       <div class="btnrow" style="margin-top:0">
         <button type="button" class="btn teal" id="castBtn">Cast naar tv</button>
         <button type="button" class="btn" id="testSoundBtn">Test stem + piep</button>
@@ -1349,12 +1370,13 @@ function buildPrompt(){
     "",
     "BELANGRIJK — VERBERG DE VRAGEN:",
     "- Toon de vragen, antwoorden, gekozen thema's en anagrammen NIET in je antwoord, want de spelers mogen ze vooraf niet zien.",
-    "- Lever de JSON als downloadbaar bestand (bijvoorbeeld quiz.json) en zeg in de chat alleen: \"Klaar, download het bestand.\"",
+    "- Lever de JSON als downloadbaar bestand met exact de bestandsnaam \"switch.json\" — nooit een andere naam. Zet zeker geen thema, anagram, onderwerp of spelersaantal in de bestandsnaam, want die verklapt de rondes aan wie het bestand downloadt. Zeg in de chat alleen: \"Klaar, download het bestand.\"",
+    "- Ook de \"titel\" in de JSON blijft algemeen (\"Switch quiz\"): geen thema's of onderwerpen erin, want de titel verschijnt op het scherm zodra het bestand geladen is.",
     "- Kan je geen bestand maken, geef dan uitsluitend de JSON in één codeblok, zonder enige uitleg ervoor of erna, zodat ik hem blind kan kopiëren.",
     "",
     "STRUCTUUR — exact dit formaat, geldige JSON:",
     "{",
-    "  \"titel\": \"korte titel van de quiz\",",
+    "  \"titel\": \"Switch quiz\",",
     "  \"rondes\": [",
     "    {",
     "      \"thema\": \"THEMA\",",
@@ -1392,6 +1414,7 @@ function buildPrompt(){
       ? "- FOTO- EN GELUIDSVRAGEN (maak de quiz levendig, maar overdrijf niet): zet in hoogstens de helft van de rondes één mediavraag, nooit meer dan één per ronde, en nooit in de laatste twee rondes (de duels) of in de finale — daar moet het snel gaan. De app laadt de foto of het fragment zelf vanuit een zoekterm of url in de JSON; er wordt niets apart opgeladen. Twee soorten, zoals in het voorbeeld hierboven: (1) FOTOVRAAG: voeg \"wikipedia\" toe met de zoekterm voor de foto: de exacte titel van het Nederlandstalige Wikipedia-artikel over de persoon, het monument, de plek, het dier of het voorwerp dat geraden moet worden (bv. \"Eddy Merckx\", \"Atomium\", \"Reuzenpanda\"). Vermijd doorverwijspagina's: heeft het artikel een toevoeging tussen haakjes of een plaatsnaam nodig om eenduidig te zijn, zet die erbij (bv. \"Vrijheidsbeeld (New York)\", niet alleen \"Vrijheidsbeeld\"). Zet het antwoord op de volledige, exacte naam van het onderwerp en neem die naam ook op in \"alternatieven\", zodat de app daarop kan terugvallen als de zoekterm geen foto oplevert. Kies alleen onderwerpen waarvan je zeker weet dat er een herkenbare foto van bestaat. De vraagtekst mag het antwoord niet verraden (bv. \"Welke persoon herken je op deze foto?\", \"Welk monument herken je hier?\" of \"Welk gebouw zie je hier?\"). Een \"foto\"-veld met een rechtstreekse https-url naar een afbeelding (liefst upload.wikimedia.org) mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"foto\" anders weg — de zoekterm volstaat. (2) GELUIDSVRAAG: voeg \"liedje\" toe met de zoekterm \"Artiest - Titel\" van een heel bekend liedje dat zeker op iTunes/Apple Music staat; de app zoekt en speelt zelf een fragment af. De vraag is bv. \"Van welk liedje hoor je een fragment?\" (antwoord = de titel, zet ook \"Artiest - Titel\" in \"alternatieven\") of \"Wie zingt dit fragment?\" (antwoord = de artiest). Een \"geluid\"-veld met een rechtstreekse https-url naar een mp3-fragment mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"geluid\" anders weg. Kies liedjes die jong en oud kunnen herkennen en die bij het rondethema passen; een liedjesvraag past dus vooral in een muziek- of filmronde, een fotovraag kan in bijna elke ronde."
       : "- Geen foto- of geluidsvragen: alleen gewone tekstvragen, zonder media-velden.",
     "- Taal: Nederlands (Vlaams). Geen meerkeuzevragen: elk antwoord is kort, 1 tot 4 woorden of een getal.",
+    "- Zet titels van liedjes, films, boeken en tv-programma's altijd tussen “ ” in de vraag én in het antwoord, ook als de titel Engels of een andere taal is: de app leest een titel dan in de juiste taal voor in plaats van met een Nederlandse uitspraak. Schrijf anderstalige titels en namen in hun originele spelling, zonder fonetische aanpassing. Gewone antwoorden die geen titel zijn, zet je niet tussen aanhalingstekens.",
     "- Vul bij elk antwoord \"alternatieven\" in met aanvaardbare varianten: synoniemen, met en zonder lidwoord, getallen als cijfer én als woord (bv. \"6\" en \"zes\").",
     "- Vermijd vragen met meerdere mogelijke antwoorden en vragen over heel recente gebeurtenissen.",
     "- Elke vraag in de hele quiz is uniek: geen enkele vraag mag herhaald worden, ook niet tussen de rondes en de finale onderling, en ook niet licht herformuleerd met hetzelfde antwoord. Een gestelde vraag komt in het spel nooit terug, dus dubbele vragen zouden het spel inkorten. Alleen bij foto- en geluidsvragen mag dezelfde vraagtekst terugkomen als de foto of het fragment anders is.",
@@ -2356,72 +2379,350 @@ function finishReading(serial){
 }
 /* Enthousiasme per soort zin: presentator het levendigst, de finale snel
    (de klok loopt), de gewone vraag iets rustiger zodat ze duidelijk blijft.
-   Bij het mp3-bestand tilt een hogere afspeelsnelheid zonder
-   toonhoogtebehoud ook de stem omhoog; bij de terugvalstem doen pitch en
-   rate dat. */
+   Het enthousiasme komt alleen uit het tempo, niet uit de toonhoogte:
+   sneller afspelen zonder toonhoogtebehoud (of een hoge pitch bij de
+   terugvalstem) maakte er een kinderstem van. De basisstem is een
+   volwassen stem; met preservesPitch blijft ze dat ook op tempo. */
 var VOICE_STYLE={
-  question:{rate:1.07,pitch:1.18,synthRate:1.04},
-  presenter:{rate:1.13,pitch:1.3,synthRate:1.1},
-  finale:{rate:1.12,pitch:1.25,synthRate:1.1}
+  question:{rate:1.04,pitch:1.0,synthRate:1.03},
+  presenter:{rate:1.1,pitch:1.02,synthRate:1.08},
+  finale:{rate:1.08,pitch:1.0,synthRate:1.07}
 };
-function makeUtterance(text, style){
+/* ---------- anderstalige stukken in de juiste taal voorlezen ----------
+   Een Nederlandse stem spreekt Engelse titels Nederlands uit ("Bohemian
+   Rhapsody" wordt dan onherkenbaar). Daarom wordt elke zin eerst in
+   taalstukken geknipt: het Nederlands blijft Nederlands, maar een
+   Engelse (of Franse, Duitse, Spaanse of Italiaanse) titel of naam
+   krijgt een stem in die taal, als los mp3-stukje ertussen. Herkenning:
+   titels tussen aanhalingstekens zijn bijna altijd anderstalig, tenzij
+   er duidelijk Nederlandse woorden in staan; zonder aanhalingstekens
+   tellen anderstalige woorden en hoofdletterreeksen (titels en namen)
+   als aanwijzing, met Nederlandse woorden en namen als tegenwicht.
+   De prompt vraagt titels voortaan altijd tussen “ ” te zetten, zodat
+   de herkenning zeker is; de woordlijsten hieronder vangen oudere
+   quizzen zonder aanhalingstekens op. */
+var VOICE_LANG={
+  nl:{tts:"nl-NL",synth:"nl-BE"},
+  en:{tts:"en-US",synth:"en-US"},
+  fr:{tts:"fr-FR",synth:"fr-FR"},
+  de:{tts:"de-DE",synth:"de-DE"},
+  es:{tts:"es-ES",synth:"es-ES"},
+  it:{tts:"it-IT",synth:"it-IT"}
+};
+function wordSet(str){
+  var o={};
+  str.split(/\s+/).forEach(function(w){ if(w) o[w]=true; });
+  return o;
+}
+var EN_WORDS=wordSet(
+ "the and you your yours with without for from this that these those what when where why how who whom whose which all any both each few more most other some such nor not only own same than too very can will just should would could shall may might must have has had does did done being been were are am be an a of at by to in on off out up down over under again further once here there about into through after before between against during around among as if then else while until per via "+
+ "i me my mine we our ours they them their theirs he him his she her hers it its "+
+ "love heart hearts night nights day days light lights dream dreams fire rain star stars moon sun sky blue black white red green yellow orange purple pink brown grey gray gold golden silver young old wild free freedom home house road town city world life live living alive dance dancing sing singing song songs music rock roll king queen prince princess baby girl girls boy boys man men woman women angel angels devil heaven hell soul mind body eyes eye face smile tears tear cry crying happy sad lonely beautiful pretty sweet little big great good bad best last first new high low long short true real magic wonder story stories time way ways place places thing things everything nothing something someone somebody nobody everybody always never forever together alone away back tonight today tomorrow yesterday morning evening summer winter spring autumn fall season "+
+ "want wants need needs know knows feel feels think thinks say says tell tells give gives take takes make makes keep keeps let lets go goes going come comes coming stay stays wait waits hold holds break breaks fall falls falling rise rises shine shines burn burns run runs running walk walks walking fly flies flying stand stands sleep sleeps wake wakes kiss touch call calls calling hear hears listen listens look looks see sees watch watches play plays playing party celebrate shake shakes move moves moving groove shape photograph sunflower believer thunder levitating hallelujah bohemian rhapsody stairway castle hill monkey guy balls smell smells spirit prayer suede shoes child mine imagine perfect frozen titanic jaws finding nemo waterloo beatles rolling deep someone like thinking loud road find finding found lost lose losing win wins winning winner winners champion champions hero heroes legend legends royal crown diamond diamonds pearl pearls ruby emerald crystal glass mirror shadow shadows ghost ghosts monster monsters dragon dragons wizard wizards witch witches pirate pirates treasure island islands ocean oceans sea seas river rivers mountain mountains forest forests tree trees flower flowers rose roses garden gardens park parks street streets bridge bridges tower towers palace palaces temple temples church churches school schools book books movie movies film films game games player players team teams ball balls goal goals race races speed fast slow strong weak brave fear fears hope hopes faith trust truth lie lies secret secrets mystery mysteries adventure adventures journey journeys travel travels holiday holidays christmas birthday wedding weddings family families mother mothers father fathers sister sisters brother brothers friend friends lover lovers darling honey sweetheart "+
+ "california america american london england english scotland scottish ireland irish britain british hollywood broadway texas vegas angeles francisco orleans memphis nashville liverpool manchester oxford cambridge yorkshire hampshire sussex kent essex devon cornwall wales welsh dublin belfast glasgow edinburgh cardiff "+
+ "michael john james robert david richard charles joseph donald george kenneth steven edward brian ronald anthony kevin jason jeffrey ryan jacob gary nicholas eric jonathan stephen larry justin scott frank brandon benjamin samuel gregory alexander patrick jack dennis jerry tyler aaron nathan adam henry douglas zachary kyle ethan jeremy harold keith christian roger terry austin sean gerald carl arthur victor hugo louis leon simon lucas noah milan thomas daniel neil owen liam oliver elijah mateo theodore levi ezra asher atticus felix oscar leo archie charlie alfie freddie teddy finley theo reggie louie harrison jude rory brad tom eddy chris alex "+
+ "mary patricia jennifer linda elizabeth barbara susan jessica sarah karen nancy lisa betty margaret sandra ashley kimberly emily michelle amanda melissa deborah stephanie rebecca sharon laura cynthia kathleen amy angela shirley anna brenda pamela emma nicole helen samantha katherine christine debra rachel carolyn janet virginia maria olivia heather diane julie joyce victoria kelly christina lauren joan evelyn judith andrea hannah megan cheryl jacqueline martha madison teresa gloria sara janice grace kathryn abigail sophia frances jean alice judy isabella julia amber denise danielle marilyn beverly diana natalie brittany theresa kayla alexis lori tiffany angelina scarlett "+
+ "disney pokemon harry potter bond craig hanks watson jackson smith johnson williams brown jones miller davis wilson anderson taylor moore martin lee thompson white harris clark lewis robinson walker allen wright torres hill green adams nelson baker hall campbell mitchell carter roberts pitt clooney roberts johansson hemsworth agnew shuttle another dust brick wall teen hey comes gets loves blackbird wonderwall supernova creep karma police every breath watching closer pressure ice vanilla thriller smooth criminal billie earth heal stop now dont abba adele beyonce rihanna eminem drake kanye swift sheeran bruno mars ariana bieber selena shakira ricky gangnam style floyd zeppelin metallica nirvana radiohead coldplay no champagne "+
+ "bbc usa nasa fbi cia nba nfl nhl mlb uk "+
+ "hole one two three four five six seven eight nine ten eleven twelve hundred thousand million first second third fourth fifth "+
+ "cat dog horse bird fish lion tiger bear wolf elephant monkey snake frog duck chicken cow pig sheep goat rabbit mouse rat fox deer shark whale dolphin penguin owl eagle butterfly bee ant spider "+
+ "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december "+
+ "guitar piano violin trumpet drums drum flute cello harp banjo saxophone clarinet trombone "+
+ "football basketball tennis golf baseball hockey soccer rugby boxing swimming cycling marathon olympic olympics trophy medal medals stadium "+
+ "kind land hand water band club team sport quiz app computer internet website online smartphone email cool super hotel radio casino pizza party start film orange"
+);
+var NL_WORDS=wordSet(
+ "de het een van en ik je jij hij zij wij u mijn haar hun dit deze die dat aan bij met voor op in is zijn was waren wordt worden niet ook maar als dan nog wel geen tot uit over onder tussen door naar om te er daar hier wie wat waar wanneer waarom hoe welke welk hoeveel hoeveelste eerste tweede derde laatste volgende vorige andere zelfde eigen elke alle beide veel weinig meer meest minder minst groot grote klein kleine goed goede slecht slechte mooi mooie lief lieve nieuw nieuwe oud oude jong jonge lang lange kort korte hoog hoge laag lage snel snelle per via of her "+
+ "liefde hart nacht dag licht donker droom dromen vuur regen ster sterren maan zon hemel aarde wereld leven dans lied liedje muziek koning koningin prins prinses meisje jongen vrouw vrouwen mannen engel ziel ogen gezicht lach tranen gelukkig verdriet eenzaam verhaal tijd weg plaats ding dingen alles niets iets iemand niemand iedereen altijd nooit samen alleen terug weer vandaag morgen gisteren huis straat stad dorp land water zee rivier berg bos boom bloem dier hond kat paard vogel vis kind kinderen vriend vrienden moeder vader broer zus familie school boek film spel sport voetbal wielrennen ronde spelen olympische grote markt vlaamse vlaanderen nederland belgie antwerpen brussel gent brugge leuven hasselt limburg brabant holland amsterdam rotterdam utrecht groningen maastricht luik namen charleroi oostende knokke blankenberge deurne borgerhout merksem ardennen "+
+ "frankrijk duitsland engeland schotland ierland amerika italie spanje portugal oostenrijk zwitserland polen tsjechie hongarije griekenland turkije rusland china japan korea india australie canada mexico brazilie argentinie chili peru colombia egypte marokko tunesie algerije nigeria kenia ethiopie zweden noorwegen denemarken finland ijsland estland letland litouwen kroatie servie bulgarije roemenie oekraine witrusland parijs londen berlijn rome madrid lissabon wenen praag warschau boedapest athene dublin stockholm oslo kopenhagen helsinki reykjavik tallinn riga vilnius moskou kiev minsk sofia boekarest belgrado zagreb ljubljana bratislava bern zurich geneve luxemburg monaco andorra valletta nicosia ankara teheran bagdad kaboel islamabad dhaka bangkok hanoi jakarta manila taipei seoul tokio peking sjanghai hongkong singapore "+
+ "nachtwacht lam gods atomium schelde maas rijn ijzer leie durme rupel dijle nete "+
+ "muziek sport eten dieren geschiedenis wetenschap boeken televisie spelletjes reizen aardrijkskunde ruimte uitvindingen feestdagen beroepen kleuren lichaam natuur films klassiekers renners peloton animatie kaskrakers kaskraker sprookjes strips stripfiguren hoofdsteden landen rivieren bergen oceanen planeten sterrenbeelden uitvinders schilders schrijvers zangers zangeressen bands instrumenten voertuigen treinen vliegtuigen schepen kastelen kerken musea monumenten eilanden woestijnen jungle savanne poolgebieden seizoenen maanden dagen feesten sinterklaas kerstmis pasen halloween carnaval basketbal tennis golf zwemmen atletiek schaatsen skien formule thema anagram vraag vragen antwoord antwoorden juiste band zong heet clownvis speelt zich jaar won met daar gaan eerst daarna alleen mogen drukken duwen vakken elkaar blijft staan vooruit terug niemand wist verbonden beeld stem komen straks engelse titels klinken hallo hoort duel duels spelers speler finale seconden tijd om wint quiz valt af goed gespeeld "+
+ "jan piet pieter koen bart wim dirk geert johan jos jef luc marc kris stijn jeroen bram ruben sven niels jens wout seppe lowie stan vic remco mathieu lieven femke sanne lotte fien floor mila nora lina sofie marieke anne ann els inge katrien veerle gerd hilde rita monique martine nadine sabine karine tine joke lien nele evelien jolien annelies liesbeth greet mieke truus wilma corrie anja petra mirjam esther ruth naomi miriam hannah sarah emma julia laura eva anna marie lisa julie diana natalie andrea sophia isabella olivia victoria grace alice jean christine david thomas simon lucas noah milan louis arthur victor hugo jules leon chris alex "+
+ "peeters janssens maes claeys willems mertens jacobs vermeulen damme smet clerck wilde vos cock backer ridder groote langhe meester pau aert evenepoel boonen merckx waele bruyne wellens benoot lampaert campenaerts theuns waes meus scheire geubels rembrandt vermeer rubens breughel bruegel eyck memling bosch jordaens dyck ensor permeke delvaux claus mulisch hermans reve wolkers boon elsschot kuifje suske wiske jommeke nero "+
+ "maandag dinsdag woensdag donderdag vrijdag zaterdag zondag januari februari maart april mei juni juli augustus september oktober november december rood blauw groen geel zwart wit paars roze bruin grijs oranje goud zilver twee drie vier vijf zes zeven acht negen tien elf twaalf dertien veertien vijftien zestien zeventien achttien negentien twintig dertig veertig vijftig zestig zeventig tachtig negentig honderd duizend miljoen zesde zevende achtste negende tiende "+
+ "olifant spin vleermuis veulen pinguin roedel avocado druif druiven kurkuma kikkererwten kikkererwt kaas pizza margherita rozijn specerij curry hoofdingredient guacamole hummus sushi pasta spaghetti macaroni lasagne risotto paella tapas croissant baguette brioche eclair macaron praline chocolade koffie thee bier wijn champagne whisky vodka gin rum cognac likeur "+
+ "gitaar piano viool trompet fluit cello harp banjo saxofoon klarinet trombone drums drum orgel accordeon mondharmonica blokfluit dwarsfluit hobo fagot hoorn tuba contrabas altviool "+
+ "computer smartphone internet website online email app game games quiz party cool super hotel radio casino band club team start wild kind hand winter film sport tennis hockey marathon badminton golf foto fotos vrt vtm nmbs brt k3 tour mond rosa we abba theater thee thuis cafe men ze ge gij jullie groenewoud"
+);
+var FR_WORDS=wordSet(
+ "le la les des du un une et est dans que qui au aux sur pas pour par avec sans chez je tu il elle nous vous ils elles mon ma mes ton ta tes son sa ses ce cette ces mais ou quand comment pourquoi quel quelle quels quelles aime amour vie nuit coeur chanson danse soleil lune etoile belle beau petit petite grand grande maison rue paris alors merci bonjour oui non toujours jamais ensemble seul seule fille garcon femme homme roi reine prince princesse ange diable ciel terre mer riviere montagne foret arbre fleur chien chat cheval oiseau poisson enfant enfants ami amis mere pere frere soeur famille ecole livre film jeu sport rouge bleu vert jaune noir blanc rose violet orange or argent royale casino amelie jean pierre marie louis charles henri francois michel jacques andre rene Muse curie pasteur gaulle monnet magritte herge jolie philippe tour france francais on champagne police formidable papaoutai stromae angele brel jacques francaise belge belgique bruxelles anvers gand liege namur charleroi bruges louvain hasselt ostende knokke "+
+ "un deux trois quatre cinq six sept huit neuf dix onze douze cent mille premier premiere deuxieme troisieme dernier derniere nouveau nouvelle vieux vieille jeune grand grande petit petite bon bonne mauvais mauvaise beau belle joli jolie heureux heureuse triste seul seule libre fort forte faible brave peur espoir foi confiance verite mensonge secret mystere aventure voyage vacances noel anniversaire mariage famille mere pere soeur frere ami amie amant amante cherie tresor ile ocean mer riviere montagne foret arbre fleur rose jardin parc rue pont tour palais temple eglise ecole livre film jeu joueur equipe ballon but course vitesse chat chien cheval oiseau poisson lion tigre ours loup elephant singe serpent grenouille canard poule vache cochon mouton chevre lapin souris rat renard cerf requin baleine dauphin pingouin hibou aigle papillon abeille fourmi araignee "+
+ "lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre guitare piano violon trompette batterie flute violoncelle harpe banjo saxophone clarinette trombone football basket tennis golf baseball hockey rugby boxe natation cyclisme marathon olympique trophee medaille stade"
+);
+var DE_WORDS=wordSet(
+ "der die das den dem des ein eine einen einem einer und ist im am vom zum zur mit fur auf nicht sich es von zu bei nach aus uber unter zwischen durch gegen ohne um an als auch noch nur schon sehr wie was wer wo wann warum welche welcher welches lied liebe herz nacht tag licht traum feuer regen stern sterne mond sonne himmel erde welt leben tanz musik konig konigin prinz prinzessin madchen junge frau mann engel teufel seele augen gesicht lachen tranen glucklich traurig einsam schon klein gross gut schlecht beste letzte erste neu alt jung lang kurz hoch niedrig schnell haus strasse stadt dorf land wasser meer fluss berg wald baum blume tier hund katze pferd vogel fisch kind kinder freund freunde mutter vater bruder schwester familie schule buch film spiel sport rot blau grun gelb schwarz weiss rosa lila orange gold silber freude ode beethoven mozart bach wagner schubert schumann brahms handel spiel berg "+
+ "eins zwei drei vier funf sechs sieben acht neun zehn elf zwolf hundert tausend million erste zweite dritte letzte nachste andere gleiche eigene jede alle beide viel wenig mehr meist weniger minst grosse kleine gute schlechte schone neue alte junge lange kurze hohe niedrige schnelle "+
+ "montag dienstag mittwoch donnerstag freitag samstag sonntag januar februar marz april mai juni juli august september oktober november dezember gitarre klavier geige trompete schlagzeug flote cello harfe banjo saxophon klarinette posaune fussball basketball tennis golf baseball hockey rugby boxen schwimmen radfahren marathon olympisch trophae medaille stadion winter hand"
+);
+var ES_WORDS=wordSet(
+ "el la los las un una unos unas de del en y o que es con por para sin sobre entre hasta desde como cuando donde quien cual amor vida noche corazon cancion baile sol luna estrella bella bello pequeno grande casa calle siempre nunca juntos solo sola gracias hola si no nina nino mujer hombre rey reina principe princesa angel diablo cielo tierra mar rio montana bosque arbol flor perro gato caballo pajaro pez nino ninos amigo amigos madre padre hermano hermana familia escuela libro pelicula juego deporte rojo azul verde amarillo negro blanco rosa violeta naranja oro plata guacamole avocado despacito macarena enrique iglesias luis fonsi gomez lopez "+
+ "uno dos tres cuatro cinco seis siete ocho nueve diez once doce cien mil primero primera segundo segunda ultimo ultima nuevo nueva viejo vieja joven grande pequeno buena malo mala bonito bonita feliz triste solo sola libre fuerte debil valiente miedo esperanza fe confianza verdad mentira secreto misterio aventura viaje vacaciones navidad cumpleanos boda familia tesoro isla oceano mar rio montana bosque arbol flor rosa jardin parque calle puente torre palacio templo iglesia escuela libro pelicula juego jugador equipo balon gol carrera velocidad leon tigre oso lobo elefante mono serpiente rana pato gallina vaca cerdo oveja cabra conejo raton rata zorro ciervo tiburon ballena delfin pinguino buho aguila mariposa abeja hormiga arana "+
+ "lunes martes miercoles jueves viernes sabado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre guitarra piano violin trompeta bateria flauta violonchelo arpa banjo saxofon clarinete trombon futbol baloncesto tenis golf beisbol hockey rugby boxeo natacion ciclismo maraton olimpico trofeo medalla estadio"
+);
+var IT_WORDS=wordSet(
+ "il lo la i gli le un uno una di del della in e o che con per senza su tra fra come quando dove chi quale amore vita notte cuore canzone ballo sole luna stella bella bello piccolo grande casa strada sempre mai insieme solo sola grazie ciao si no ragazza ragazzo donna uomo re regina principe principessa angelo diavolo cielo terra mare fiume montagna foresta albero fiore cane gatto cavallo uccello pesce bambino bambini amico amici madre padre fratello sorella famiglia scuola libro film gioco sport rosso blu verde giallo nero bianco rosa viola arancione oro argento mozzarella pizza margherita casino leonardo angelina "+
+ "uno due tre quattro cinque sei sette otto nove dieci undici dodici cento mille primo prima secondo seconda ultimo ultima nuovo nuova vecchio vecchia giovane grande piccolo buono buona cattivo cattiva bello bella felice triste solo sola libero libera forte debole coraggioso paura speranza fede fiducia verita bugia segreto mistero avventura viaggio vacanze natale compleanno matrimonio famiglia tesoro isola oceano mare fiume montagna foresta albero fiore rosa giardino parco strada ponte torre palazzo tempio chiesa scuola libro film gioco giocatore squadra palla gol corsa velocita leone tigre orso lupo elefante scimmia serpente rana anatra gallina mucca maiale pecora capra coniglio topo ratto volpe cervo squalo balena delfino pinguino gufo aquila farfalla ape formica ragno "+
+ "lunedi martedi mercoledi giovedi venerdi sabato domenica gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre chitarra pianoforte violino tromba batteria flauto violoncello arpa banjo sassofono clarinetto trombone calcio pallacanestro tennis golf baseball hockey rugby pugilato nuoto ciclismo maratona olimpico trofeo medaglia stadio"
+);
+var SPEECH_CONNECTORS=wordSet(
+ "of in on a an the and to for with is are was were be been am me her o de la le les du des et au aux der die das und von zu im am el los las y il gli e di del della con por para"
+);
+var SPEECH_TRAILING=wordSet("me her it you us them mine yours him");
+function speechNormParts(word){
+  return String(word).toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g,"").split(/[^a-z]+/)
+    .filter(function(p){ return p.length>0; });
+}
+function speechTokens(text){
+  var out=[], re=/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’\-][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g, m;
+  while((m=re.exec(text))!==null){
+    var word=m[0], parts=speechNormParts(word);
+    var before=text.slice(0,m.index).replace(/[\s“”«»"'‘’]+$/,"");
+    var t={
+      word:word, parts:parts, norm:parts.join(""),
+      start:m.index, end:m.index+word.length,
+      cap:/^[A-ZÀ-ÖØ-Þ]/.test(word),
+      sentenceStart:before.length===0 || /[.!?…]$/.test(before)
+    };
+    t.inNL=parts.some(function(p){ return !!NL_WORDS[p]; });
+    t.foreignWord=parts.some(function(p){
+      return p.length>=2 && !NL_WORDS[p] &&
+        (EN_WORDS[p]||FR_WORDS[p]||DE_WORDS[p]||ES_WORDS[p]||IT_WORDS[p]);
+    });
+    t.connector=parts.length===1 && !!SPEECH_CONNECTORS[parts[0]];
+    t.trailing=parts.length===1 && !!SPEECH_TRAILING[parts[0]];
+    t.candidate=t.foreignWord || (t.cap && word.length>=2) ||
+      (!t.inNL && (/(th|sh|wh|ph|ight|ough|augh|tion)/.test(t.norm) ||
+        /[éèêàçäöüßñ]/.test(word.toLowerCase())));
+    out.push(t);
+  }
+  return out;
+}
+function speechLangScores(tokens){
+  var scores={nl:0,en:0,fr:0,de:0,es:0,it:0};
+  var sets={nl:NL_WORDS,en:EN_WORDS,fr:FR_WORDS,de:DE_WORDS,es:ES_WORDS,it:IT_WORDS};
+  tokens.forEach(function(t){
+    t.parts.forEach(function(p){
+      if(p.length<2) return;
+      Object.keys(sets).forEach(function(lang){
+        if(sets[lang][p]) scores[lang]+=p.length<=2?2:3;
+      });
+    });
+    var w=t.norm, raw=t.word.toLowerCase();
+    if(/(ij|ui|eu|oe|aai|ooi|eeuw|ieuw|aa|uu)/.test(w)) scores.nl+=2;
+    if(/(heid|lijk|tje|sche|schen)$/.test(w)) scores.nl+=3;
+    if(/sch/.test(w)){ scores.nl+=1; scores.de+=1; }
+    if(/cht/.test(w)) scores.nl+=2;
+    if(/[ëï]/.test(raw)) scores.nl+=1;
+    if(/(th|sh|wh)/.test(w)) scores.en+=2;
+    if(/ph/.test(w)){ scores.en+=2; scores.fr+=1; scores.de+=1; }
+    if(/ck/.test(w)) scores.en+=1;
+    if(/(ight|ough|augh|tion|sion|ture)$/.test(w)) scores.en+=2;
+    if(/[^aeiou]y$/.test(w)) scores.en+=2;
+    if(/(oo|ea|ow|aw|ew)/.test(w)) scores.en+=1;
+    if(/(ing|ed|ly|ness|ful|less)$/.test(w) && !t.inNL) scores.en+=1;
+    if(/(son|ton|ley|ford|wood|field|worth)$/.test(w)) scores.en+=1;
+    if(/[éèêàçù]/.test(raw)){ scores.fr+=2; scores.es+=1; }
+    if(/(eau|ette|ais|ois|eille|aille|ouille|oir|oire|eux|aux)$/.test(w)) scores.fr+=2;
+    if(/oi/.test(w)) scores.fr+=1;
+    if(/[ldjqs]'/.test(raw)) scores.fr+=3;
+    if(/[äöüß]/.test(raw)) scores.de+=3;
+    if(/(heit|keit|chen|lich|isch|ung)$/.test(w)) scores.de+=2;
+    if(/ñ/.test(raw)) scores.es+=3;
+    if(/(cion|ando|iendo|ado|ada|ido|ida)$/.test(w)) scores.es+=1;
+    if(/(zione|issimo|issima|etto|etta|ello|ella|aggio)$/.test(w)) scores.it+=2;
+    if(/(ini|ino|ina|etti)$/.test(w)) scores.it+=1;
+  });
+  return scores;
+}
+function bestForeignLang(scores){
+  var best="en", bestScore=0;
+  ["en","fr","de","es","it"].forEach(function(lang){
+    if(scores[lang]>bestScore){ best=lang; bestScore=scores[lang]; }
+  });
+  return {lang:best,score:bestScore};
+}
+/* Taal van een stuk tussen aanhalingstekens: bijna altijd een titel,
+   dus anderstalig zodra er geen duidelijk Nederlands in zit. Een los
+   klein Nederlands woord tussen aanhalingstekens blijft Nederlands. */
+function quotedLang(content){
+  var trimmed=String(content).trim();
+  if(/^(k3|vrt|vtm|nmbs|brt)$/i.test(trimmed)) return "nl";
+  if(/^rtbf$/i.test(trimmed)) return "fr";
+  var tokens=speechTokens(content);
+  if(!tokens.length) return "nl";
+  var scores=speechLangScores(tokens), best=bestForeignLang(scores);
+  if(scores.nl>=3 && scores.nl>=best.score) return "nl";
+  if(best.score>=3 && best.score>scores.nl) return best.lang;
+  if(scores.nl>0 && best.score===0) return "nl";
+  if(tokens.length>=2) return best.score>0?best.lang:"en";
+  if(tokens[0].cap) return best.score>0?best.lang:"en";
+  return best.score>=2?best.lang:"nl";
+}
+/* Anderstalige stukken zonder aanhalingstekens opsporen: anderstalige
+   woorden en hoofdletterreeksen, tenzij Nederlandse woorden of namen
+   zwaarder doorwegen. */
+function plainSpeechSegments(text){
+  var tokens=speechTokens(text), runs=[], i=0;
+  function gapIsSpace(a,b){ return /^\s+$|^\s*'\s+$/.test(text.slice(a.end,b.start)); }
+  while(i<tokens.length){
+    /* Losse hoofdletter aan het begin van een titel ("I Want...",
+       "A Star Is Born") hoort bij het anderstalige stuk. */
+    var leadLetter=/^[A-Z]$/.test(tokens[i].word) && i+1<tokens.length &&
+      tokens[i+1].candidate && gapIsSpace(tokens[i],tokens[i+1]);
+    if(!tokens[i].candidate && !leadLetter){ i++; continue; }
+    var j=i, last=i;
+    while(j+1<tokens.length){
+      var next=tokens[j+1];
+      if(!gapIsSpace(tokens[j],next)) break;
+      if(next.candidate){ j++; last=j; continue; }
+      if(next.trailing){ j++; last=j; break; }
+      if(next.connector && j+2<tokens.length &&
+         gapIsSpace(next,tokens[j+2]) && tokens[j+2].candidate){ j++; continue; }
+      break;
+    }
+    var run=tokens.slice(i,last+1);
+    var scores=speechLangScores(run), best=bestForeignLang(scores);
+    var caps=run.filter(function(t){ return t.cap; }).length;
+    var seedWords=run.filter(function(t){ return t.foreignWord; }).length;
+    var seed=seedWords>0 || caps>=2 ||
+      (caps===1 && !run[0].sentenceStart && run[0].word.length>=3 && !run[0].inNL);
+    if(seed && best.score>0 && !(scores.nl>=3 && scores.nl>=best.score))
+      runs.push({start:run[0].start,end:run[run.length-1].end,lang:best.lang});
+    i=last+1;
+  }
+  var segments=[], pos=0;
+  runs.forEach(function(r){
+    if(r.start>pos) segments.push({text:text.slice(pos,r.start),lang:"nl"});
+    segments.push({text:text.slice(r.start,r.end),lang:r.lang});
+    pos=r.end;
+  });
+  if(pos<text.length) segments.push({text:text.slice(pos),lang:"nl"});
+  return segments;
+}
+function speechSegments(text){
+  text=String(text==null?"":text);
+  var segments=[], pos=0, m;
+  var re=/[“«]([^”»]+)[”»]|"([^"]+)"|‘([^’]+)’/g;
+  while((m=re.exec(text))!==null){
+    if(m.index>pos)
+      segments=segments.concat(plainSpeechSegments(text.slice(pos,m.index)));
+    var content=m[1]||m[2]||m[3]||"";
+    segments.push({text:content,lang:quotedLang(content)});
+    pos=m.index+m[0].length;
+  }
+  if(pos<text.length)
+    segments=segments.concat(plainSpeechSegments(text.slice(pos)));
+  /* Opschonen: witruimte weg, losse leestekens bij het vorige stuk
+     (zodat het vraagteken na een Engelse titel niet apart wordt
+     voorgelezen) en opeenvolgende stukken in dezelfde taal samen. */
+  var clean=[];
+  segments.forEach(function(seg){
+    var t=String(seg.text).trim();
+    if(!t) return;
+    if(!/[A-Za-zÀ-ÖØ-öø-ÿ0-9]/.test(t)){
+      if(clean.length) clean[clean.length-1].text+=t;
+      else clean.push({text:t,lang:"nl"});
+      return;
+    }
+    if(clean.length && clean[clean.length-1].lang===seg.lang)
+      clean[clean.length-1].text+=" "+t;
+    else clean.push({text:t,lang:seg.lang});
+  });
+  /* Een los verbindingswoord tussen twee stukken in dezelfde taal
+     ("Jack in “Titanic”") hoeft geen aparte taalwissel te kosten. */
+  var mergeable=wordSet("in on of a an the and to for with is are was were be me her over o de la le les du des et der die das und von zu el los las y il gli e di del della con por para");
+  for(var i=1;i<clean.length-1;i++){
+    var mid=clean[i].text.toLowerCase().replace(/[^a-z]/g,"");
+    if(clean[i].lang==="nl" && mergeable[mid] &&
+       clean[i-1].lang!=="nl" && clean[i-1].lang===clean[i+1].lang){
+      clean[i-1].text+=" "+clean[i].text+" "+clean[i+1].text;
+      clean.splice(i,2);
+      i--;
+    }
+  }
+  return clean.length?clean:[{text:text.trim(),lang:"nl"}];
+}
+function makeUtterance(text, style, lang){
+  var info=VOICE_LANG[lang]||VOICE_LANG.nl;
   var u=new SpeechSynthesisUtterance(text);
-  u.lang="nl-BE"; u.rate=style.synthRate; u.pitch=style.pitch;
+  u.lang=info.synth;
+  u.rate=style.synthRate*(lang&&lang!=="nl"?0.97:1);
+  u.pitch=style.pitch;
   var voices=speechSynthesis.getVoices()||[];
-  var nl=voices.filter(function(v){ return /^nl/i.test(v.lang||""); });
-  var pick=nl.filter(function(v){ return /nl[-_]BE/i.test(v.lang||""); })[0]||nl[0];
+  var prefix=info.synth.slice(0,2).toLowerCase();
+  var match=voices.filter(function(v){
+    return (v.lang||"").toLowerCase().indexOf(prefix)===0;
+  });
+  var pick=match.filter(function(v){
+    return (v.lang||"").toLowerCase().replace("_","-")===info.synth.toLowerCase();
+  })[0]||match[0];
   if(pick) u.voice=pick;
   return u;
 }
-function synthSpeak(text, style, token, done){
+function synthSpeak(segments, style, token, done){
   voiceFallbackUsed=true;
   if(typeof setCastStatus==="function" && !isTvReceiver)
     setCastStatus("Let op: de stem valt terug op de computerstem van dit toestel; "+
       "die gaat niet mee met casten. Controleer de internetverbinding en test opnieuw.");
   if(!("speechSynthesis" in window) ||
      typeof SpeechSynthesisUtterance==="undefined"){ done(); return; }
+  if(typeof segments==="string") segments=[{text:segments,lang:"nl"}];
   try{
-    var u=makeUtterance(text, style);
-    u.onend=function(){ if(token===voiceToken) done(); };
-    u.onerror=function(){ if(token===voiceToken) done(); };
     speechSynthesis.cancel();
     setTimeout(function(){
       if(token!==voiceToken) return;
-      try{ speechSynthesis.speak(u); }catch(e){ done(); }
+      try{
+        segments.forEach(function(seg,idx){
+          var u=makeUtterance(seg.text, style, seg.lang);
+          if(idx===segments.length-1){
+            u.onend=function(){ if(token===voiceToken) done(); };
+            u.onerror=function(){ if(token===voiceToken) done(); };
+          }
+          speechSynthesis.speak(u);
+        });
+        if(!segments.length) done();
+      }catch(e){ done(); }
     },60);
   }catch(e){ done(); }
 }
-/* Het mp3-bestand aanvaardt hoogstens 200 tekens: lange zinnen worden op
-   zinsgrenzen (en anders op komma's of spaties) in stukken geknipt en
-   na elkaar afgespeeld. */
-function chunkForVoice(text){
-  var parts=String(text).match(/[^.!?…]+[.!?…]*/g)||[String(text)];
-  var chunks=[], cur="";
-  function push(s){ if(s.trim()) chunks.push(s.trim()); }
-  parts.forEach(function(part){
-    part=part.trim();
-    while(part.length>180){
-      var cut=part.lastIndexOf(",",180);
-      if(cut<60) cut=part.lastIndexOf(" ",180);
-      if(cut<60) cut=180;
-      if(cur){ push(cur); cur=""; }
-      push(part.slice(0,cut+1));
-      part=part.slice(cut+1).trim();
-    }
-    if((cur+" "+part).trim().length>180){ push(cur); cur=part; }
-    else cur=(cur+" "+part).trim();
+/* Het mp3-bestand aanvaardt hoogstens 200 tekens: lange stukken worden
+   op zinsgrenzen (en anders op komma's of spaties) in stukken geknipt
+   en na elkaar afgespeeld, elk in zijn eigen taal. */
+function chunkSegments(text){
+  var chunks=[];
+  speechSegments(text).forEach(function(seg){
+    var parts=String(seg.text).match(/[^.!?…]+[.!?…]*/g)||[String(seg.text)];
+    var cur="";
+    function push(s){ if(s.trim()) chunks.push({text:s.trim(),lang:seg.lang}); }
+    parts.forEach(function(part){
+      part=part.trim();
+      while(part.length>180){
+        var cut=part.lastIndexOf(",",180);
+        if(cut<60) cut=part.lastIndexOf(" ",180);
+        if(cut<60) cut=180;
+        if(cur){ push(cur); cur=""; }
+        push(part.slice(0,cut+1));
+        part=part.slice(cut+1).trim();
+      }
+      if((cur+" "+part).trim().length>180){ push(cur); cur=part; }
+      else cur=(cur+" "+part).trim();
+    });
+    push(cur);
   });
-  push(cur);
-  return chunks.length?chunks:[String(text)];
+  return chunks.length?chunks:[{text:String(text),lang:"nl"}];
 }
-/* Nederlandse stem als mp3 ophalen (met cache: dezelfde zin wordt maar
-   één keer opgehaald, en de volgende vraag wordt alvast voorgeladen). */
-function fetchVoiceUrl(text){
-  if(voiceCache[text]) return voiceCache[text];
+/* Stem als mp3 ophalen in de taal van het stuk (met cache: dezelfde zin
+   wordt maar één keer opgehaald, en de volgende vraag wordt alvast
+   voorgeladen). */
+function fetchVoiceUrl(text, lang){
+  var info=VOICE_LANG[lang]||VOICE_LANG.nl;
+  var key=(lang||"nl")+"|"+text;
+  if(voiceCache[key]) return voiceCache[key];
   var promise=fetch("https://api.soundoftext.com/sounds",{
     method:"POST",
     headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({engine:"Google",data:{text:text,voice:"nl-NL"}})
+    body:JSON.stringify({engine:"Google",data:{text:text,voice:info.tts}})
   }).then(function(r){
     if(!r.ok) throw new Error("HTTP "+r.status);
     return r.json();
@@ -2429,8 +2730,8 @@ function fetchVoiceUrl(text){
     if(!data || !data.id) throw new Error("geen stem");
     return "https://files.soundoftext.com/"+data.id+".mp3";
   });
-  voiceCache[text]=promise;
-  promise.catch(function(){ delete voiceCache[text]; });
+  voiceCache[key]=promise;
+  promise.catch(function(){ delete voiceCache[key]; });
   return promise;
 }
 function prefetchVoice(text){
@@ -2439,8 +2740,8 @@ function prefetchVoice(text){
     presentationSend({type:"prefetch-voice",text:text});
     return;
   }
-  chunkForVoice(text).forEach(function(chunk){
-    fetchVoiceUrl(chunk).catch(function(){});
+  chunkSegments(text).forEach(function(chunk){
+    fetchVoiceUrl(chunk.text, chunk.lang).catch(function(){});
   });
 }
 function speakText(text, kind, onDone){
@@ -2465,11 +2766,22 @@ function speakText(text, kind, onDone){
       text.length*78/style.rate+2200);
     return;
   }
-  if(voiceAudioFailures>=3){ synthSpeak(text, style, token, done); return; }
-  var chunks=chunkForVoice(text);
+  var chunks=chunkSegments(text);
+  if(voiceAudioFailures>=3){ synthSpeak(chunks, style, token, done); return; }
   ensureVoiceAudio();
   voiceAudio.volume=1;
-  try{ voiceAudio.preservesPitch=false; }catch(e){}
+  /* Toonhoogte behouden op tempo: anders klinkt de volwassen stem
+     als een kinderstem zodra ze iets sneller spreekt. */
+  try{
+    voiceAudio.preservesPitch=true;
+    voiceAudio.webkitPreservesPitch=true;
+    voiceAudio.mozPreservesPitch=true;
+  }catch(e){}
+  /* Alle stukken (Nederlands én anderstalig) alvast tegelijk ophalen,
+     zodat er geen stilte valt bij de taalwissel. */
+  chunks.forEach(function(chunk){
+    fetchVoiceUrl(chunk.text, chunk.lang).catch(function(){});
+  });
   (function playChunk(i){
     if(token!==voiceToken) return;
     if(i>=chunks.length){ voiceAudioFailures=0; done(); return; }
@@ -2480,14 +2792,14 @@ function speakText(text, kind, onDone){
       voiceAudioFailures++;
       /* Eerste stuk mislukt: hele zin met de terugvalstem. Later stuk:
          alleen de rest, zodat er niets herhaald wordt. */
-      synthSpeak(chunks.slice(i).join(" "), style, token, done);
+      synthSpeak(chunks.slice(i), style, token, done);
     }
-    fetchVoiceUrl(chunks[i]).then(function(url){
+    fetchVoiceUrl(chunks[i].text, chunks[i].lang).then(function(url){
       if(token!==voiceToken) return;
       voiceAudio.onended=function(){ if(token===voiceToken) playChunk(i+1); };
       voiceAudio.onerror=fail;
       voiceAudio.src=url;
-      voiceAudio.playbackRate=style.rate;
+      voiceAudio.playbackRate=style.rate*(chunks[i].lang!=="nl"?0.97:1);
       var p=voiceAudio.play();
       if(p && p.catch) p.catch(function(){
         if(token===voiceToken) fail();
@@ -2705,10 +3017,12 @@ function startCast(){
       "gebruik daarvoor “Cast media to device” in Edge — de stem gaat mee — of HDMI, of de browser van de tv.");
   });
 }
-/* Alleen geluid naar een AirPlay-/Cast-toestel (Remote Playback API). */
+/* Alleen geluid naar een AirPlay-/Cast-toestel (Remote Playback API).
+   De toestelkiezer van die API heet remote["prompt"] — dat is geen
+   window-prompt, maar het systeemvenster om een tv te kiezen. */
 function remoteAudioToTv(){
   ensureVoiceAudio();
-  if(!voiceAudio.remote || typeof voiceAudio.remote.prompt!=="function"){
+  if(!voiceAudio.remote || typeof voiceAudio.remote["prompt"]!=="function"){
     setCastStatus("Alleen geluid naar tv kan deze browser niet (Remote Playback API ontbreekt). "+
       "Cast het hele scherm, of verbind via Bluetooth met de tv of een luidspreker.");
     return;
@@ -2716,8 +3030,9 @@ function remoteAudioToTv(){
   var test="Hallo! Als je dit op de tv hoort, komt de stem straks ook uit de tv.";
   fetchVoiceUrl(test).then(function(url){
     voiceAudio.src=url;
-    return voiceAudio.remote.prompt();
+    return voiceAudio.remote["prompt"]();
   }).then(function(){
+    try{ voiceAudio.preservesPitch=true; }catch(e){}
     voiceAudio.playbackRate=1.1;
     var p=voiceAudio.play();
     if(p && p.catch) p.catch(function(){});
@@ -2733,7 +3048,8 @@ function testSound(){
   setCastStatus("Test loopt: eerst een piep, dan de stem. Hoor je beide op de tv, dan is alles klaar.");
   beep(880,.18,"square");
   setTimeout(function(){
-    speakText("Hallo! Als je dit op de tv hoort, komt de stem straks ook uit de tv.",
+    speakText("Hallo allemaal, welkom bij Switch! Als je dit op de tv hoort, komt de stem straks ook uit de tv. "+
+      "Engelse titels klinken zo: “Bohemian Rhapsody”.",
       "presenter",function(){
         if(!voiceFallbackUsed)
           setCastStatus("Test klaar. Hoorde je piep én stem op de tv? Dan cast het geluid goed mee. "+
@@ -3079,20 +3395,21 @@ function renderStandings(animate){
     box.appendChild(chip);
   });
   }
+  /* Plaatswissel zonder verplaatsingsanimatie: de nieuwe volgorde staat
+     meteen op haar eindpositie. Vroeger schoven de namen horizontaal
+     naar hun nieuwe plaats; op de laptop zag dat er prima uit, maar bij
+     casten (lagere beeldverversing) bevroor het beeld soms midden in de
+     wissel en lagen de namen op de tv onleesbaar op elkaar. Nu licht
+     alleen wie van plaats wisselde even op, op zijn nieuwe plek: goud
+     bij vooruit, rood bij terug. Geen tussenstanden, dus ook een
+     bevroren cast-frame toont altijd de juiste eindstand. */
   if(animate){
     Array.prototype.forEach.call(box.children,function(ch){
       var prev=before[ch.getAttribute("data-name")];
       if(!prev) return;
-      var now=ch.getBoundingClientRect();
-      var dx=prev.left-now.left, dy=prev.top-now.top;
-      if(dx||dy){
-        ch.style.transform="translate("+dx+"px,"+dy+"px)";
-        ch.style.transition="none";
-        requestAnimationFrame(function(){
-          ch.style.transition="transform .55s cubic-bezier(.22,1,.36,1),border-color .2s ease,background .2s ease,opacity .2s ease";
-          ch.style.transform="";
-        });
-      }
+      var dx=prev.left-ch.getBoundingClientRect().left;
+      if(Math.abs(dx)<2) return;
+      ch.classList.add(dx>0?"moved-up":"moved-down");
     });
   }
   var out=$("outRow");
