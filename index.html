@@ -843,8 +843,9 @@
   <!-- ============ 1. SPELERS & REGELS ============ -->
   <section class="panel" aria-labelledby="h-spelers">
     <h2 id="h-spelers">1 · Spelers &amp; regels</h2>
-    <p class="sub">Kies het aantal spelers (3 tot 30) en de startvolgorde. De rondes en de inzet worden automatisch
-       berekend: één afvaller per ronde, tot er één winnaar overblijft voor de finale.</p>
+    <p class="sub">Kies het aantal spelers (2 tot 30) en de startvolgorde. De rondes en de inzet worden automatisch
+       berekend: één afvaller per ronde, tot er één winnaar overblijft voor de finale.
+       Met 2 spelers speel je meteen het duwduel op de ladder, gevolgd door de finale.</p>
 
     <div class="grid2">
       <div>
@@ -1133,7 +1134,9 @@ function checkAnswer(given, correct, alternatives){
 }
 
 /* ================= config state ================= */
-var MIN_PLAYERS=3, MAX_PLAYERS=30;
+/* Minimum 2 spelers: dan is er één ronde, meteen het duwduel op de
+   ladder, en speelt de winnaar daarna de finale. */
+var MIN_PLAYERS=2, MAX_PLAYERS=30;
 var config = { players:11, names:[], qPerRound:10, finaleSeconds:60, ageFrom:12, ageTo:70, media:true };
 for(var i=0;i<MAX_PLAYERS;i++) config.names.push("");
 
@@ -1154,6 +1157,7 @@ function finaleNeededCount(){ return Math.ceil(config.finaleSeconds/2)+20; }
    juist +2 / fout -2, met 3 spelers themapuzzel + duels, met 2 spelers
    het duwduel op een ladder van 8 vakken, zonder vragenlimiet: doorspelen
    tot iemand eraf valt. Daarna volgt de finale van plaats 5 naar 1.
+   Met 2 spelers is het duwduel meteen de enige ronde.
    Alle rondes daarvoor (5 of meer spelers) worden opgevuld met vier
    fases, in deze volgorde: fase 1 juist +3 / fout blijven staan (+3/0),
    fase 2 +2/0, fase 3 +1/0 en fase 4 +2/-1. Die opvulrondes worden zo
@@ -1291,10 +1295,15 @@ function renderRules(){
   $("finaleNote").innerHTML =
     "<b>Finale:</b> de winnaar moet in <b>"+config.finaleSeconds+" seconden</b> van <b>plaats 5 naar 1</b>. "+
     "Juist is één plaats vooruit; fout of “pas” is terug naar 5. "+
-    "De vragen zijn een mix van de rondethema's; alleen de scheidsrechter ziet de antwoorden, op zijn telefoon. "+
+    (config.players===2
+      ? "De vragen zijn een mix van het rondethema en algemene thema's; "
+      : "De vragen zijn een mix van de rondethema's; ")+
+    "alleen de scheidsrechter ziet de antwoorden, op zijn telefoon. "+
     "Een vraag die al gesteld is, komt nooit terug — niet in het duwduel en niet in de finale.";
-  $("demoNote").textContent = config.players<=7
-    ? "De voorbeeldvragen bevatten 6 thema's met 6 vragen per ronde, waaronder één fotovraag en één liedjesfragment (internet nodig) — handig om het spel te testen of snel te spelen met maximaal 7 spelers."
+  $("demoNote").textContent = config.players===2
+    ? "Met 2 spelers speel je meteen het duwduel: de voorbeeldvragen geven één themaronde van 6 vragen (met een fotovraag en een liedjesfragment, internet nodig) en vullen daarna aan met algemeen thema tot iemand van de ladder valt, gevolgd door de finale."
+    : config.players<=7
+    ? "De voorbeeldvragen bevatten 6 thema's met 6 vragen per ronde, waaronder twee fotovragen en één liedjesfragment (internet nodig) — handig om het spel te testen of snel te spelen met maximaal 7 spelers."
     : "De voorbeeldvragen werken tot 7 spelers. Voor "+config.players+" spelers genereer je vragen met de prompt hierboven.";
 }
 
@@ -1346,6 +1355,29 @@ function buildPrompt(){
   var mediaFotoLevel=adultGroup
     ? " Kies voor volwassenen niet het allerbekendste onderwerp van het land als dat te makkelijk is; een herkenbaar maar minder voor de hand liggend persoon, monument of voorwerp maakt de vraag steviger."
     : "";
+  /* Mediavragen: exact aantal per ronde voorschrijven. De oude regel
+     ("hoogstens de helft van de rondes, nooit in de laatste twee")
+     betekende bij 3 spelers dat er in geen enkele ronde media mocht:
+     2 rondes zijn meteen de laatste twee. Het model zette er dan
+     hoogstens één foto in en nooit een fragment. Nu krijgt elke ronde
+     minstens één mediavraag en het kleinste spel één extra in de eerste
+     ronde, foto en geluid om en om: een gezonde verdeling waarbij
+     beide soorten altijd voorkomen, zonder dat media overheerst. */
+  var mediaPlanText="";
+  if(config.media){
+    var mediaTotal=config.qPerRound>=8 ? Math.max(3,rounds) : Math.max(2,rounds);
+    var perRound=[], mi;
+    for(mi=0;mi<rounds;mi++) perRound.push(1);
+    var mediaExtra=mediaTotal-rounds, mri=0;
+    while(mediaExtra>0){ perRound[mri%rounds]++; mediaExtra--; mri++; }
+    var typeFlip=0, planParts=[];
+    perRound.forEach(function(count,idx){
+      var kinds=[];
+      for(var k=0;k<count;k++){ kinds.push(typeFlip%2===0?"1 fotovraag":"1 geluidsvraag"); typeFlip++; }
+      planParts.push("ronde "+(idx+1)+": "+kinds.join(" + "));
+    });
+    mediaPlanText=planParts.join("; ");
+  }
   var themaKeuze="Meng standaardthema's (bijvoorbeeld muziek, sport, eten, film, dieren, geschiedenis, wetenschap of België) "+
     "met specialere thema's, bijvoorbeeld boeken, tv-programma's, Disney, Pokémon, spelletjes (bord- en videogames), "+
     "reizen of aardrijkskunde — of bedenk zelf iets originelers, zoals ruimte, uitvindingen, feestdagen, beroepen, "+
@@ -1380,12 +1412,18 @@ function buildPrompt(){
     "}",
     "",
     "INHOUD:",
-    "- Precies "+rounds+" rondes (één per ronde van het spel), elk met een ander thema en precies "+config.qPerRound+" vragen.",
-    "- Daarnaast minstens "+finaleNeededCount()+" finalevragen (finale van "+config.finaleSeconds+" seconden: seconden/2+20, zodat de vragen nooit opraken voor de tijd om is): een evenwichtige mix van uitsluitend de thema's uit de rondes hierboven (geen nieuwe thema's), kort en snel te beantwoorden, want de finalist moet 4 vragen na elkaar juist hebben.",
+    rounds===1
+      ? "- Precies 1 ronde (het duwduel met 2 spelers), met één thema en precies "+config.qPerRound+" vragen."
+      : "- Precies "+rounds+" rondes (één per ronde van het spel), elk met een ander thema en precies "+config.qPerRound+" vragen.",
+    rounds===1
+      ? "- Daarnaast minstens "+finaleNeededCount()+" finalevragen (finale van "+config.finaleSeconds+" seconden: seconden/2+20, zodat de vragen nooit opraken voor de tijd om is): een evenwichtige mix van het thema van de ronde hierboven en enkele andere algemene thema's (er is maar één rondethema, dus vul aan met bijvoorbeeld muziek, sport, film, eten, dieren, geschiedenis of België), kort en snel te beantwoorden, want de finalist moet 4 vragen na elkaar juist hebben. Zijn de themavragen van het duwduel op, dan vult de app aan uit deze finalevragen als algemeen thema, dus zorg dat ze daarvoor geschikt zijn."
+      : "- Daarnaast minstens "+finaleNeededCount()+" finalevragen (finale van "+config.finaleSeconds+" seconden: seconden/2+20, zodat de vragen nooit opraken voor de tijd om is): een evenwichtige mix van uitsluitend de thema's uit de rondes hierboven (geen nieuwe thema's), kort en snel te beantwoorden, want de finalist moet 4 vragen na elkaar juist hebben.",
     "- Het thema is telkens één woord van 4 tot 10 letters, in hoofdletters en zonder accenten of leestekens (dus POKEMON, niet POKÉMON). Het anagram bevat exact dezelfde letters als het thema, door elkaar gehusseld. Het voorbeeld hierboven (THEMA → TMHEA) toont alleen het formaat: gebruik THEMA zelf niet als thema. Past een onderwerp niet in één woord van 4 tot 10 letters, kies dan een kort themawoord dat het dekt, bijvoorbeeld TELEVISIE voor tv-programma's of LANDEN voor aardrijkskunde.",
     "- Leeftijd van de deelnemers: van "+ageFrom+" tot "+ageTo+" jaar. "+ageGuidance,
     difficultyLine,
-    "- De laatste twee rondes zijn duels (eerst met 3 spelers, daarna met 2): maak die vragen extra kort en snel te beantwoorden. Het duwduel met 2 spelers speelt door tot iemand van de ladder valt, zonder vragenlimiet; zijn de vragen van die ronde op, dan vult de app aan uit de finalevragen, dus zorg dat ook die daarvoor geschikt zijn. De beheerder en scheidsrechter kennen de antwoorden vooraf niet; het antwoord wordt pas na het antwoorden op het scherm getoond en dan beoordeeld, dus elk antwoord moet eenduidig juist of fout te beoordelen zijn.",
+    rounds===1
+      ? "- De enige ronde is het duwduel met 2 spelers: maak de vragen extra kort en snel te beantwoorden. Het duwduel speelt door tot iemand van de ladder valt, zonder vragenlimiet; zijn de themavragen op, dan vult de app aan uit de finalevragen, dus zorg dat ook die daarvoor geschikt zijn. De beheerder en scheidsrechter kennen de antwoorden vooraf niet; het antwoord wordt pas na het antwoorden op het scherm getoond en dan beoordeeld, dus elk antwoord moet eenduidig juist of fout te beoordelen zijn."
+      : "- De laatste twee rondes zijn duels (eerst met 3 spelers, daarna met 2): maak die vragen extra kort en snel te beantwoorden. Het duwduel met 2 spelers speelt door tot iemand van de ladder valt, zonder vragenlimiet; zijn de vragen van die ronde op, dan vult de app aan uit de finalevragen, dus zorg dat ook die daarvoor geschikt zijn. De beheerder en scheidsrechter kennen de antwoorden vooraf niet; het antwoord wordt pas na het antwoorden op het scherm getoond en dan beoordeeld, dus elk antwoord moet eenduidig juist of fout te beoordelen zijn.",
     wensen ? "- Thema-suggesties: "+wensen+". Dit zijn alleen richtingaanwijzers, geen thema's: gebruik geen enkele "+
       "suggestie letterlijk als themawoord van een ronde, ook niet in enkelvoud of meervoud of als voor de hand liggend "+
       "synoniem. Wie de suggesties invulde (de beheerder) speelt zelf mee en mag het anagram dus niet kunnen voorspellen. "+
@@ -1398,7 +1436,7 @@ function buildPrompt(){
       "dan rondes, kies dan een deel ervan. "+themaKeuze
            : "- Kies voor elke ronde een ander, verrassend thema "+themeAudience+". "+themaKeuze,
     config.media
-      ? "- FOTO- EN GELUIDSVRAGEN (maak de quiz levendig, maar overdrijf niet): zet in hoogstens de helft van de rondes één mediavraag, nooit meer dan één per ronde, en nooit in de laatste twee rondes (de duels) of in de finale — daar moet het snel gaan. De app laadt de foto of het fragment zelf vanuit een zoekterm of url in de JSON; er wordt niets apart opgeladen. Twee soorten, zoals in het voorbeeld hierboven: (1) FOTOVRAAG: voeg \"wikipedia\" toe met de zoekterm voor de foto: de exacte titel van het Nederlandstalige Wikipedia-artikel over de persoon, het monument, de plek, het dier of het voorwerp dat geraden moet worden (bv. \"Eddy Merckx\", \"Atomium\", \"Reuzenpanda\"). Vermijd doorverwijspagina's: heeft het artikel een toevoeging tussen haakjes of een plaatsnaam nodig om eenduidig te zijn, zet die erbij (bv. \"Vrijheidsbeeld (New York)\", niet alleen \"Vrijheidsbeeld\"). Zet het antwoord op de volledige, exacte naam van het onderwerp en neem die naam ook op in \"alternatieven\", zodat de app daarop kan terugvallen als de zoekterm geen foto oplevert. Kies alleen onderwerpen waarvan je zeker weet dat er een herkenbare foto van bestaat."+mediaFotoLevel+" De vraagtekst mag het antwoord niet verraden (bv. \"Welke persoon herken je op deze foto?\", \"Welk monument herken je hier?\" of \"Welk gebouw zie je hier?\"). Een \"foto\"-veld met een rechtstreekse https-url naar een afbeelding (liefst upload.wikimedia.org) mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"foto\" anders weg — de zoekterm volstaat. (2) GELUIDSVRAAG: voeg \"liedje\" toe met de zoekterm \"Artiest - Titel\" van een liedje dat zeker op iTunes/Apple Music staat en "+mediaSongLevel+"; de app zoekt en speelt zelf een fragment af. De vraag is bv. \"Van welk liedje hoor je een fragment?\" (antwoord = de titel, zet ook \"Artiest - Titel\" in \"alternatieven\") of \"Wie zingt dit fragment?\" (antwoord = de artiest). Een \"geluid\"-veld met een rechtstreekse https-url naar een mp3-fragment mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"geluid\" anders weg. Het liedje moet bij het rondethema passen; een liedjesvraag past dus vooral in een muziek- of filmronde, een fotovraag kan in bijna elke ronde."
+      ? "- FOTO- EN GELUIDSVRAGEN — evenwichtig verdeeld over de rondes, foto en geluid om en om: "+mediaPlanText+". Zo komen beide soorten aan bod zonder dat het overheerst. "+(rounds===1?"De enige ronde krijgt er dus meerdere, foto en geluid om en om; ":"Elke ronde krijgt er dus minstens één, ook de laatste twee duelrondes; ")+"alleen de finale blijft zonder foto of fragment, daar moet het snel gaan. Houd je aan deze verdeling: sla er geen over en zet er ook geen extra bij. Plaats mediavragen vooraan in de ronde, als vraag 2 tot en met 5 en nooit als laatste vragen, zodat ze zeker aan bod komen, ook als een duel vroeg beslist is. De app laadt de foto of het fragment zelf vanuit een zoekterm of url in de JSON; er wordt niets apart opgeladen. Twee soorten, zoals in het voorbeeld hierboven: (1) FOTOVRAAG: voeg \"wikipedia\" toe met de zoekterm voor de foto: de exacte titel van het Nederlandstalige Wikipedia-artikel over de persoon, het monument, de plek, het dier of het voorwerp dat geraden moet worden (bv. \"Eddy Merckx\", \"Atomium\", \"Reuzenpanda\"). Vermijd doorverwijspagina's: heeft het artikel een toevoeging tussen haakjes of een plaatsnaam nodig om eenduidig te zijn, zet die erbij (bv. \"Vrijheidsbeeld (New York)\", niet alleen \"Vrijheidsbeeld\"). Zet het antwoord op de volledige, exacte naam van het onderwerp en neem die naam ook op in \"alternatieven\", zodat de app daarop kan terugvallen als de zoekterm geen foto oplevert. Kies alleen onderwerpen waarvan je zeker weet dat er een herkenbare foto van bestaat."+mediaFotoLevel+" De vraagtekst mag het antwoord niet verraden (bv. \"Welke persoon herken je op deze foto?\", \"Welk monument herken je hier?\" of \"Welk gebouw zie je hier?\"). Een \"foto\"-veld met een rechtstreekse https-url naar een afbeelding (liefst upload.wikimedia.org) mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"foto\" anders weg — de zoekterm volstaat. (2) GELUIDSVRAAG: voeg \"liedje\" toe met de zoekterm \"Artiest - Titel\" van een liedje dat zeker op iTunes/Apple Music staat en "+mediaSongLevel+"; de app zoekt en speelt zelf een fragment af. De vraag is bv. \"Van welk liedje hoor je een fragment?\" (antwoord = de titel, zet ook \"Artiest - Titel\" in \"alternatieven\") of \"Wie zingt dit fragment?\" (antwoord = de artiest). Een \"geluid\"-veld met een rechtstreekse https-url naar een mp3-fragment mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"geluid\" anders weg. Een geluidsvraag kan in elke ronde, ook als het thema geen muziek is: kies een liedje dat bij het thema past (bij SPORT bijvoorbeeld een stadion- of sportklassieker, bij FILM een bekend soundtracknummer, bij ETEN een liedje waarin eten voorkomt, bij BELGIË een Belgische artiest) en lukt dat echt niet, neem dan een herkenbaar liedje uit de periode van de deelnemers met een algemene vraag. Sla een geluidsvraag uit de verdeling nooit over omdat het thema geen muziek is, en vervang ze ook niet door een extra fotovraag."
       : "- Geen foto- of geluidsvragen: alleen gewone tekstvragen, zonder media-velden.",
     "- Taal: Nederlands (Vlaams). Geen meerkeuzevragen: elk antwoord is kort, 1 tot 4 woorden of een getal.",
     "- Schrijf titels van liedjes, films, boeken en tv-programma's en anderstalige namen in hun originele spelling, zonder fonetische aanpassing.",
@@ -1406,6 +1444,7 @@ function buildPrompt(){
     "- Vermijd vragen met meerdere mogelijke antwoorden en vragen over heel recente gebeurtenissen.",
     "- Elke vraag in de hele quiz is uniek: geen enkele vraag mag herhaald worden, ook niet tussen de rondes en de finale onderling, en ook niet licht herformuleerd met hetzelfde antwoord. Een gestelde vraag komt in het spel nooit terug, dus dubbele vragen zouden het spel inkorten. Alleen bij foto- en geluidsvragen mag dezelfde vraagtekst terugkomen als de foto of het fragment anders is.",
     selfCheckLine,
+    config.media ? "- Zelfcontrole media vlak voor je het bestand maakt: tel per ronde na of de foto- en geluidsvragen exact kloppen met de verdeling hierboven ("+mediaPlanText+"), dat ze vooraan in de ronde staan (vraag 2 tot en met 5) en dat elke fotovraag een \"wikipedia\"-zoekterm en elke geluidsvraag een \"liedje\"-zoekterm heeft. Klopt dat niet, pas de vragen aan tot het wel klopt." : null,
     "- Controleer dat elk antwoord feitelijk juist is."
   ];
   return lines.filter(function(l){ return l!==null; }).join("\n");
@@ -2051,7 +2090,17 @@ function validateQuiz(data){
     if(vragen.length>config.qPerRound){
       if(!quizQuietCounts) warnings.push(label+" heeft "+vragen.length+" vragen; alleen de eerste "+config.qPerRound+" worden gespeeld"+
         (i===needed-1 ? ", daarna vult het duwduel aan uit de finalevragen." : "."));
-      vragen=vragen.slice(0,config.qPerRound);
+      /* Mediavragen mogen niet sneuvelen bij het inkorten: staat een
+         foto- of geluidsvraag achter de grens, ruil ze dan in voor de
+         laatste gewone tekstvraag. */
+      var kept=vragen.slice(0,config.qPerRound);
+      vragen.slice(config.qPerRound).forEach(function(q){
+        if(!hasFoto(q) && !hasAudio(q)) return;
+        for(var k=kept.length-1;k>=0;k--){
+          if(!hasFoto(kept[k]) && !hasAudio(kept[k])){ kept[k]=q; break; }
+        }
+      });
+      vragen=kept;
     } else if(vragen.length<config.qPerRound && !quizQuietCounts){
       warnings.push(label+" heeft maar "+vragen.length+" vragen in plaats van "+config.qPerRound+"; die worden allemaal gespeeld"+
         (i===needed-1 ? " en het duwduel vult daarna aan uit de finalevragen tot iemand valt." : "."));
@@ -2067,6 +2116,13 @@ function validateQuiz(data){
     warnings.push("Foto- en geluidsvragen staan uit: bij "+stripped.count+" "+
       plural(stripped.count,"vraag","vragen")+" is de foto of het fragment weggelaten. "+
       "Zet de schakelaar in sectie 2 aan als je ze wel wil zien en horen.");
+  if(config.media){
+    var mc={foto:0,geluid:0};
+    cleanRounds.forEach(function(r){ r.vragen.forEach(function(q){
+      if(hasFoto(q)) mc.foto++; if(hasAudio(q)) mc.geluid++; }); });
+    if(!mc.foto) warnings.push("Deze quiz bevat geen enkele fotovraag, terwijl foto- en geluidsvragen aan staan. Genereer opnieuw met de prompt hierboven als je foto's wil zien.");
+    if(!mc.geluid) warnings.push("Deze quiz bevat geen enkele geluidsvraag, terwijl foto- en geluidsvragen aan staan. Genereer opnieuw met de prompt hierboven als je liedjesfragmenten wil horen.");
+  }
   var seenQ={}, dupCount=0;
   cleanRounds.forEach(function(r){ r.vragen.forEach(function(q){
     var k=qKey(q); if(seenQ[k]) dupCount++; else seenQ[k]=true; }); });
@@ -2189,7 +2245,7 @@ function demoQuiz(){
       ["Uit welk land komt sushi?","Japan"],
       ["Welke vrucht wordt gedroogd een rozijn?","druif",["druiven"]],
       ["Welke specerij maakt curry geel?","kurkuma",["geelwortel"]],
-      ["Wat is het hoofdingrediënt van hummus?","kikkererwten",["kikkererwt"]]
+      ["Welk gerecht herken je hier?","paella",["de paella"],{wikipedia:"Paella"}]
     ]),
     R("DIEREN","NEREID",[
       ["Wat is het grootste landdier ter wereld?","olifant",["Afrikaanse olifant"]],
@@ -2243,6 +2299,13 @@ function demoQuiz(){
     ["Hoe heet het jong van een kikker?","kikkervisje"],
     ["Wat is de hoofdstad van de provincie Antwerpen?","Antwerpen"]
   ].map(function(v){return {vraag:v[0],antwoord:v[1],alternatieven:v[2]||[]};});
+  /* Met 2 spelers is er maar één ronde (het duwduel): geef die ronde
+     zowel een fotovraag als het liedjesfragment, in plaats van alleen
+     het fragment uit de eerste voorbeeldronde. */
+  if(roundsCount()===1){
+    rondes[0].vragen[3]={vraag:"Welke Belgische chansonnier herken je op deze foto?",
+      antwoord:"Jacques Brel", alternatieven:["Brel"], wikipedia:"Jacques Brel"};
+  }
   return { titel:"Voorbeeldquiz", rondes:rondes.slice(0,roundsCount()), finale:finale };
 }
 
@@ -2307,13 +2370,29 @@ function qKey(q){
 }
 function markUsed(q){ if(G && q) G.usedQuestions[qKey(q)]=true; }
 function isUsed(q){ return !!(G && q && G.usedQuestions[qKey(q)]); }
+/* Mediavragen vooraan in de ronde zetten (vraag 2, 4, ...), zodat ze
+   zeker gesteld worden: een duel kan vroeg beslist zijn en dan zouden
+   foto of fragment achteraan nooit aan bod komen. De eerste vraag
+   blijft een gewone tekstvraag als opwarmer. */
+function spreadMediaQuestions(vragen){
+  var media=vragen.filter(function(q){ return hasFoto(q)||hasAudio(q); });
+  if(!media.length) return vragen;
+  var text=vragen.filter(function(q){ return !hasFoto(q)&&!hasAudio(q); });
+  var out=[];
+  if(text.length) out.push(text.shift());
+  media.forEach(function(q){
+    out.push(q);
+    if(text.length) out.push(text.shift());
+  });
+  return out.concat(text);
+}
 function dedupeQuizForGame(quiz){
   var seen={};
   var rounds=quiz.rondes.map(function(r){
     return {thema:r.thema, anagram:r.anagram, origCount:r.vragen.length,
-      vragen:r.vragen.filter(function(q){
+      vragen:spreadMediaQuestions(r.vragen.filter(function(q){
         var k=qKey(q); if(seen[k]) return false; seen[k]=true; return true;
-      })};
+      }))};
   });
   var finale=quiz.finale.filter(function(q){
     var k=qKey(q); if(seen[k]) return false; seen[k]=true; return true;
@@ -2621,7 +2700,9 @@ function announceRoundIntro(){
     line="Daar gaan we! Ronde "+(G.round+1)+": duel! Nog drie spelers. Eerst het anagram, daarna duels om en om: "+
       "plaats één tegen twee, dan plaats twee tegen drie. Alleen de twee duelspelers mogen drukken.";
   else if(rule.type==="duel2")
-    line="Daar gaan we! Ronde "+(G.round+1)+": duwen! Nog twee spelers op een ladder van acht vakken. "+
+    line="Daar gaan we! Ronde "+(G.round+1)+": duwen! "+
+      (G.quiz.rondes.length===1?"Twee spelers":"Nog twee spelers")+
+      " op een ladder van acht vakken. "+
       "Duw elkaar van de ladder; wie blijft staan, speelt de finale!";
   else
     line="Daar gaan we! Ronde "+(G.round+1)+": "+roundTitle(rule)+"! Nog "+G.order.length+" spelers. "+
@@ -3402,7 +3483,7 @@ function renderGame(animateStandings){
         '<span class="bad">Fout: <b>alleen de hoogste zakt 1</b></span>'+
         '<span>Anders: <b>geen wissel</b></span>';
     } else if(rule.type==="duel2"){
-      uitleg="Nog 2 spelers op een ladder van 8 vakken: "+esc(G.pushA)+" op vak 4, "+esc(G.pushB)+" op vak 5. "+
+      uitleg=(G.quiz.rondes.length===1?"Jullie spelen met 2 op een ladder van 8 vakken: ":"Nog 2 spelers op een ladder van 8 vakken: ")+esc(G.pushA)+" op vak 4, "+esc(G.pushB)+" op vak 5. "+
         "Anagram juist = meteen de eerste duw. Daarna duwen jullie elkaar vraag per vraag richting de rand, "+
         "tot iemand valt. Themavragen op? Dan algemeen thema, zoals in de finale.";
       punten='<span class="good">Juist: <b>duwt de ander 1 vak verder</b></span>'+
@@ -3623,7 +3704,7 @@ function renderGame(animateStandings){
       '<p class="big-name" style="color:var(--gold)">'+esc(G.order[0])+'</p>'+
       '<p class="move-note">Maar eerst de finale: start op <strong>plaats 5</strong> en geraak in <strong>'+
       config.finaleSeconds+' seconden</strong> naar <strong>plaats 1</strong>. Elk juist antwoord is één plaats vooruit. '+
-      'Fout of “pas”? Meteen terug naar plaats 5. De vragen zijn een mix van de thema\'s uit de rondes.</p>'+
+      'Fout of “pas”? Meteen terug naar plaats 5. '+(G.quiz.rondes.length===1?"De vragen zijn een mix van het rondethema en algemene thema's.":"De vragen zijn een mix van de thema's uit de rondes.")+'</p>'+
       '<div class="referee-select"><label class="field">Scheidsrechter voor de finale'+
       '<small>Ziet de antwoorden alleen op zijn telefoon en tikt snel juist, fout of pas. Op de tv verschijnt het antwoord niet. '+
       'Normaal is dat de beheerder; speelt die zelf de finale, dan bijvoorbeeld de verliezer van het duel.</small>'+
