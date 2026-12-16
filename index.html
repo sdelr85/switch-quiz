@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
   :root{
     --bg:#040a2e; --bg2:#081238; --panel:#0a1748; --panel2:#0e1f5c;
@@ -1907,7 +1907,9 @@ var playerConnOpen=false, playerConnecting=false, playerDisconnected=false;
 var playerError="", playerClaimError="", playerPendingClaim="", playerBuzzPending=false;
 var refereeData=null, playerPrevBuzzer=null, playerIntentionalClose=false;
 
-function mpAvailable(){ return typeof Peer!=="undefined"; }
+var MQTT_URL="wss://broker.emqx.io:8084/mqtt";
+function mpAvailable(){ return typeof mqtt!=="undefined"; }
+function mqttClient(){ return mqtt.connect(MQTT_URL,{connectTimeout:10000,reconnectPeriod:2000,clean:true}); }
 function rosterNames(){ return G ? G.order.concat(G.eliminated) : playerNames(); }
 function isClaimedConnected(name){
   return !!(name && hostClaims[name] && hostConns[hostClaims[name]]);
@@ -1947,12 +1949,14 @@ function publicState(){
   };
 }
 function sendTo(conn,msg){
-  try{ if(conn && conn.open) conn.send(msg); }catch(e){/* verbinding weg */}
+  try{
+    if(conn && conn.__mqtt && hostPeer){ hostPeer.publish("switchquiz/"+hostCode+"/host",JSON.stringify(Object.assign({to:conn.__mqtt},msg))); }
+    else if(conn && conn.__player && playerPeer){ playerPeer.publish("switchquiz/"+playerCode+"/player",JSON.stringify(Object.assign({from:window.__cid},msg))); }
+  }catch(e){/* verbinding weg */}
 }
 function broadcastState(){
-  if(hostPeer){
-    var msg={type:"state", state:publicState()};
-    Object.keys(hostConns).forEach(function(id){ sendTo(hostConns[id].conn,msg); });
+  if(hostPeer&&hostRoomOpen){
+    hostPeer.publish("switchquiz/"+hostCode+"/host",JSON.stringify({type:"state",state:publicState()}),{retain:true});
     sendRefereeUpdate();
   }
   if(!G) updateLobbyUI();
@@ -2020,50 +2024,31 @@ function createRoom(){
     $("roomStatus").textContent="De verbindingsbibliotheek kon niet geladen worden. Controleer je internetverbinding en herlaad de pagina; zonder telefoons kan je op dit scherm drukken.";
     return;
   }
-  hostRoomAttempts++;
   hostCode=makeRoomCode();
   $("roomStatus").textContent="Spelkamer wordt gemaakt…";
-  hostPeer=new Peer("switch-quiz-"+hostCode.toLowerCase(),{debug:0});
-  hostPeer.on("open",function(){
-    hostRoomOpen=true; hostRoomAttempts=0;
+  hostPeer=mqttClient();
+  hostPeer.on("connect",function(){
+    hostPeer.subscribe("switchquiz/"+hostCode+"/player");
+    hostRoomOpen=true;
     updateLobbyUI(); updateStartBar(); broadcastState();
   });
-  hostPeer.on("connection",function(conn){
-    hostConns[conn.peer]={conn:conn,name:""};
-    conn.on("open",function(){ sendTo(conn,{type:"state",state:publicState()}); });
-    conn.on("data",function(msg){ handleHostData(conn.peer,msg); });
-    conn.on("close",function(){ hostConnGone(conn.peer); });
-    conn.on("error",function(){ hostConnGone(conn.peer); });
-  });
-  hostPeer.on("disconnected",function(){
-    if(hostPeer && !hostPeer.destroyed){
-      $("roomStatus").textContent="Verbinding met de verbindingsdienst onderbroken; opnieuw verbinden…";
-      try{ hostPeer.reconnect(); }catch(e){/* opnieuw proberen via knop */}
-    }
+  hostPeer.on("message",function(topic,payload){
+    try{var msg=JSON.parse(payload.toString());}catch(e){return}
+    var cid=msg.from||"onbekend";
+    if(!hostConns[cid])hostConns[cid]={conn:{__mqtt:cid},name:""};
+    handleHostData(cid,msg);
   });
   hostPeer.on("error",function(err){
-    if(err && err.type==="unavailable-id" && hostRoomAttempts<5){
-      try{ hostPeer.destroy(); }catch(e){}
-      hostPeer=null; hostRoomOpen=false;
-      createRoom();
-      return;
-    }
-    if(!hostRoomOpen){
-      $("roomStatus").textContent="Spelkamer maken lukte niet ("+(err&&err.type?err.type:"onbekende fout")+
-        "). Controleer je internetverbinding en probeer opnieuw.";
-      try{ if(hostPeer) hostPeer.destroy(); }catch(e){}
-      hostPeer=null; hostCode="";
-      updateLobbyUI();
-    }
+    if(!hostRoomOpen)$("roomStatus").textContent="Spelkamer maken lukte niet. Controleer je internetverbinding en probeer opnieuw.";
   });
 }
 function closeRoom(){
   Object.keys(hostConns).forEach(function(id){
     sendTo(hostConns[id].conn,{type:"room-closed"});
-    try{ hostConns[id].conn.close(); }catch(e){}
+    
   });
   hostConns={}; hostClaims={}; hostAdminName="";
-  if(hostPeer){ try{ hostPeer.destroy(); }catch(e){} }
+  if(hostPeer){ try{ hostPeer.end(true); }catch(e){} }
   hostPeer=null; hostCode=""; hostRoomOpen=false; hostStartingWarned=false;
   updateLobbyUI(); updateStartBar();
 }
@@ -2195,8 +2180,7 @@ function showSetup(){
 }
 function disconnectPlayer(){
   playerIntentionalClose=true;
-  if(playerConn){ try{ playerConn.close(); }catch(e){} }
-  if(playerPeer){ try{ playerPeer.destroy(); }catch(e){} }
+  if(playerPeer){ try{ playerPeer.end(true); }catch(e){} }
   playerPeer=null; playerConn=null; playerState=null; playerName="";
   playerConnOpen=false; playerConnecting=false; playerDisconnected=false;
   playerPendingClaim=""; playerBuzzPending=false; refereeData=null; playerPrevBuzzer=null;
@@ -2217,49 +2201,35 @@ function connectAsPlayer(code){
   playerIntentionalClose=false;
   playerCode=code; playerError=""; playerClaimError=""; playerConnecting=true;
   renderPhone();
-  var settled=false;
+  window.__cid=window.__cid||("c"+Math.random().toString(36).slice(2,10));
+  var gotState=false;
   var timeout=setTimeout(function(){
-    if(!settled){
-      settled=true;
+    if(!gotState){
       playerConnecting=false;
       playerError="Spelkamer "+code+" niet gevonden. Controleer de code en of het tv-scherm de spelkamer nog open heeft staan.";
-      disconnectPlayer();
-      playerCode=code;
-      renderPhone();
+      disconnectPlayer(); playerCode=code; renderPhone();
     }
-  },14000);
-  playerPeer=new Peer({debug:0});
-  playerPeer.on("open",function(){
-    if(settled) return;
-    playerConn=playerPeer.connect("switch-quiz-"+code.toLowerCase(),{reliable:true});
-    playerConn.on("open",function(){
-      settled=true; clearTimeout(timeout);
-      playerConnOpen=true; playerConnecting=false; playerDisconnected=false;
-      sendTo(playerConn,{type:"hello"});
-      renderPhone();
-    });
-    playerConn.on("data",handlePlayerData);
-    playerConn.on("close",function(){
-      if(playerIntentionalClose) return;
-      playerConnOpen=false; playerDisconnected=true; playerBuzzPending=false;
-      renderPhone();
-    });
-    playerConn.on("error",function(){
-      if(playerIntentionalClose) return;
-      playerConnOpen=false; playerDisconnected=true;
-      renderPhone();
-    });
-  });
-  playerPeer.on("error",function(err){
-    if(settled || playerIntentionalClose) return;
-    settled=true; clearTimeout(timeout);
-    playerConnecting=false;
-    playerError=(err && err.type==="peer-unavailable")
-      ? "Spelkamer "+code+" niet gevonden. Controleer de code en of het tv-scherm de spelkamer nog open heeft staan."
-      : "Verbinden lukte niet ("+(err&&err.type?err.type:"onbekende fout")+"). Probeer het opnieuw.";
-    disconnectPlayer();
-    playerCode=code;
+  },12000);
+  playerPeer=mqttClient();
+  playerConn={__player:true};
+  playerPeer.on("connect",function(){
+    playerPeer.subscribe("switchquiz/"+code+"/host");
+    playerConnOpen=true; playerConnecting=false; playerDisconnected=false;
+    sendTo(playerConn,{type:"hello"});
     renderPhone();
+  });
+  playerPeer.on("message",function(topic,payload){
+    try{var msg=JSON.parse(payload.toString());}catch(e){return}
+    if(msg.to&&msg.to!==window.__cid)return;
+    if(msg.type==="state"&&!gotState){gotState=true;clearTimeout(timeout);}
+    handlePlayerData(msg);
+  });
+  playerPeer.on("error",function(){
+    if(!gotState){playerError="Verbinden lukte niet. Controleer je internetverbinding en probeer opnieuw.";renderPhone();}
+  });
+  playerPeer.on("close",function(){
+    if(playerIntentionalClose)return;
+    playerConnOpen=false;playerDisconnected=true;renderPhone();
   });
 }
 function handlePlayerData(msg){
