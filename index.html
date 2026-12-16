@@ -315,12 +315,7 @@
   .correct-answer strong{color:var(--gold)}
   .move-note{color:var(--muted);font-size:1.12rem;margin:10px auto 0;max-width:640px}
   .big-name{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:clamp(2.4rem,8vw,4.6rem);line-height:1.05;margin:6px 0}
-  .progression{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
-  .progression .phase{padding:7px 13px;border:1px solid var(--line);border-radius:999px;
-    background:rgba(13,19,48,.65);color:var(--muted);font-weight:600;font-size:.93rem}
-  .progression .phase b{color:var(--ink)}
-  .progression .phase.final{border-color:#6b5a1e;color:#ffe1a1}
-  .progression .arrow{color:var(--faint);font-weight:700}
+  table.rules .round-title{color:var(--gold);font-weight:700;font-size:.92em}
 
   .finale-track{display:flex;gap:10px;justify-content:center;align-items:flex-end;margin:26px auto 6px;flex-wrap:wrap}
   .slot{
@@ -756,16 +751,16 @@
           <small style="display:block;color:var(--faint);margin-top:6px">Komt in de prompt terecht: de jongste moet kunnen meedoen,
           de oudste moet ook nog uitgedaagd worden.</small>
         </div>
-        <label class="field">Thema-wensen <span style="color:var(--faint);font-weight:400">(optioneel)</span>
-          <input type="text" id="themaWensen" placeholder="bv. Disney, Pokémon, boeken, reizen, muziek, sport…" />
-          <small>Leeg laten mag: dan kiest het model zelf afwisselende thema's, van klassiek (muziek, sport) tot speciaal (Disney, spelletjes, tv-programma's…).</small>
+        <label class="field">Thema-suggesties <span style="color:var(--faint);font-weight:400">(optioneel)</span>
+          <input type="text" id="themaWensen" placeholder="bv. films, wielrennen, geschiedenis, natuur…" />
+          <small>Alleen inspiratie: het model kiest er een gelinkt subthema bij (films → Disney),
+          zodat het anagram een verrassing blijft. Leeg laten mag ook.</small>
         </label>
       </div>
     </div>
 
     <h3 style="margin:28px 0 4px">Zo ziet het spel eruit</h3>
     <p class="sub" id="rulesSummary" style="margin-bottom:12px"></p>
-    <div class="progression" id="rulesProgression" aria-label="Opbouw van de inzet per fase"></div>
     <div class="rules-scroll">
       <table class="rules">
         <thead><tr><th>Ronde</th><th>Spelers</th><th>Juist antwoord</th><th>Fout antwoord</th><th>Daarna</th></tr></thead>
@@ -837,19 +832,10 @@
   <!-- ============ 3. TELEFOONS ============ -->
   <section class="panel" aria-labelledby="h-telefoons">
     <h2 id="h-telefoons">3 · Telefoons verbinden</h2>
-    <p class="sub">Maak een spelkamer en geef de code door. Elke speler surft op zijn telefoon naar
-       deze zelfde pagina, kiest <strong>“Ik speel mee”</strong>, vult de code in en tikt zijn eigen naam aan.
-       Daarna ziet elke speler op zijn telefoon alleen één grote knop met zijn eigen naam — geen andere namen,
-       geen vraag. Wie als eerste drukt, krijgt een groene knop en mag antwoorden; bij alle anderen wordt de
-       knop rood. De vraag en alle spelers staan alleen op dit tv-scherm, dat met de knop
-       <strong>“Volled scherm”</strong> schermvullend werkt zonder dat je ooit hoeft te scrollen.
-       Bovenaan zie je altijd aan welke vraag van de ronde je zit, met een duidelijke melding bij de
-       voorlaatste en de laatste, beslissende vraag. Alleen het duwduel met de laatste 2 kandidaten
-       heeft geen vragenlimiet: daar zie je een ladder van 8 vakken en speelt het door tot iemand eraf valt.
-       Zijn de themavragen van dat duel op, dan verschijnt op het tv-scherm een melding dat het verdergaat
-       met algemeen thema, zoals in de finale. De telefoons hoeven niet op hetzelfde wifi-netwerk te zitten; mobiele data werkt ook.
-       De spelcode is meteen de sleutel van de kamer: alleen wie de code heeft, kan meespelen of meelezen.
-       Zonder telefoons kan het ook: druk dan gewoon op de namen op dit scherm.</p>
+    <p class="sub">Maak een spelkamer en geef de code door. Spelers openen deze pagina op hun telefoon,
+       kiezen <strong>“Ik speel mee”</strong>, vullen de code in en tikken hun naam aan. Iedereen ziet alleen
+       zijn eigen drukknop (groen = eerst, rood = te laat); vraag en stand staan op dit tv-scherm.
+       Hetzelfde wifi-netwerk is niet nodig. Zonder telefoons druk je gewoon op de namen hier.</p>
     <div class="room-box">
       <div class="room-code"><small>Spelcode</small><span id="roomCode">······</span></div>
       <div class="room-meta">
@@ -861,18 +847,11 @@
       </div>
     </div>
     <div class="lobby-roster" id="lobbyRoster" aria-live="polite"></div>
-    <p class="sub" style="margin:16px 0 0"><strong style="color:var(--ink)">Beheerder:</strong> één speler tikt op zijn telefoon
-       “Ik ben beheerder”. Ook hij ziet alleen zijn eigen drukknop, altijd op dezelfde plaats, met daaronder
-       vaste knoppen: “Antwoord tonen” en “Juist” / “Fout”. Verder verandert zijn scherm nauwelijks en staat er
-       geen vraag of antwoord op. Hij kent de antwoorden niet: als iemand gedrukt en geantwoord heeft, tikt de
-       beheerder “Antwoord tonen”, het antwoord verschijnt op dit tv-scherm, en daarna tikt hij “Juist” of “Fout”.
-       Met dezelfde knop bovenaan gaat hij daarna naar de volgende vraag.
-       In de finale wordt de beheerder normaal scheidsrechter en ziet hij de antwoorden alleen op zijn telefoon;
-       speelt de beheerder zelf de finale, dan neemt bijvoorbeeld de verliezer van het duel dat over.</p>
-    <p class="sub" style="margin:10px 0 0">Speel je zelf ook mee? Verbind dan je eigen telefoon mee, of druk op dit
-       scherm op je naam. Laat dit tabblad open tijdens het hele spel: dit scherm houdt de spelstand bij en
-       beslist wie eerst drukte. Valt een telefoon weg, dan kan die speler opnieuw verbinden met dezelfde code
-       en zijn naam opnieuw kiezen.</p>
+    <p class="sub" style="margin:16px 0 0"><strong style="color:var(--ink)">Beheerder:</strong> één speler kiest
+       “Ik ben beheerder” en krijgt naast zijn drukknop vaste knoppen: “Antwoord tonen” en “Juist” / “Fout”.
+       In de finale is hij scheidsrechter; speelt hij die zelf, dan neemt iemand anders het over.</p>
+    <p class="sub" style="margin:10px 0 0">Laat dit tabblad open tijdens het spel. Telefoon weggevallen?
+       Opnieuw verbinden met dezelfde code en naam.</p>
   </section>
 
   <div class="startbar">
@@ -1037,8 +1016,15 @@ function rulesFor(n){
   }
   return out;
 }
-function stageLabel(r){
-  return "+"+r.up+" / "+(r.down===0?"blijf staan":"\u2212"+r.down);
+/* Korte titel per ronde, in plaats van een fasenummer. */
+function roundTitle(r){
+  if(r.type==="duel3") return "Duel";
+  if(r.type==="duel2") return "Duwen";
+  if(r.up===3) return "Sprong";
+  if(r.up===2 && r.down===2) return "Alles of niets";
+  if(r.up===2 && r.down===1) return "Risico";
+  if(r.up===2) return "Klimmen";
+  return "Stap";
 }
 function ruleText(r){
   if(r.type==="duel3")
@@ -1058,8 +1044,8 @@ function ruleText(r){
     (r.down===0 ? "blijven staan." : "−"+r.down+" "+plural(r.down,"plaats","plaatsen")+".");
 }
 function ruleShort(r){
-  if(r.type==="duel3") return "Duels om en om: 1–2, 2–3, 1–2, … · wisselen bij laagste juist of hoogste fout";
-  if(r.type==="duel2") return "Duwduel · 8 vakken · juist duwt, fout terug";
+  if(r.type==="duel3") return "Duel · om en om 1–2, 2–3 · laagste juist / hoogste fout = wisselen";
+  if(r.type==="duel2") return "Duwen · 8 vakken · juist duwt, fout terug";
   return null;
 }
 
@@ -1100,48 +1086,25 @@ function renderRules(){
   var rules=rulesFor(config.players), rounds=roundsCount();
   $("rulesSummary").innerHTML =
     "<strong style='color:var(--ink)'>"+config.players+" spelers \u00b7 "+rounds+" "+plural(rounds,"ronde","rondes")+
-    "</strong> \u00b7 per ronde eerst een anagram, daarna "+config.qPerRound+" vragen. "+
-    "Wie het eerst drukt, mag antwoorden; na elke ronde valt de laatste af. "+
-    "Alleen het duwduel met 2 spelers speelt door tot iemand van de ladder valt, zonder vragenlimiet; "+
-    "zijn de themavragen daar op, dan meldt het tv-scherm de overstap naar algemeen thema, zoals in de finale. "+
-    "De inzet per ronde staat hieronder.";
-  var chips=[], run=null;
-  rules.forEach(function(r){
-    var key=r.type==="normal" ? (r.fase?"fase"+r.fase:"laatste3-4") : r.type;
-    if(run && run.key===key) run.count++;
-    else { run={key:key,count:1,rule:r}; chips.push(run); }
-  });
-  $("rulesProgression").innerHTML=chips.map(function(c){
-    var label, cls="phase";
-    if(c.rule.type==="normal" && c.rule.fase){
-      label="<b>Fase "+c.rule.fase+"</b> \u00b7 juist "+stageLabel(c.rule);
-    } else if(c.rule.type==="normal"){
-      label="<b>Laatste 3 \u00b7 4 spelers</b> \u00b7 juist "+stageLabel(c.rule); cls+=" final";
-    } else if(c.rule.type==="duel3"){
-      label="<b>"+(c.rule.laatste3?"Laatste 3 \u00b7 ":"")+"3 spelers</b> \u00b7 themapuzzel + duels"; cls+=" final";
-    } else {
-      label="<b>"+(c.rule.laatste3?"Laatste 3 \u00b7 ":"")+"2 spelers</b> \u00b7 duwduel tot iemand valt"; cls+=" final";
-    }
-    return '<span class="'+cls+'">'+(c.count>1?c.count+" rondes \u00b7 ":"")+label+"</span>";
-  }).join('<span class="arrow" aria-hidden="true">\u2192</span>');
+    "</strong> \u00b7 per ronde eerst een anagram (juist: +1 plaats; bij Duel naar plaats 1, bij Duwen de eerste duw), "+
+    "daarna "+config.qPerRound+" vragen \u2014 bij Duwen zonder limiet, tot iemand valt.";
   var body=$("rulesBody"); body.innerHTML="";
   rules.forEach(function(r,i){
     var playersLeft=config.players-i;
     var tr=document.createElement("tr");
     var juist, fout;
-    if(r.type==="duel3"){ juist="themapuzzel → plaats 1, duels 1–2 & 2–3"; fout="wisselen bij hoogste fout"; }
-    else if(r.type==="duel2"){ juist="duwt tegenstander 1 vak verder"; fout="zelf 1 vak teruggeduwd · geen tweede kans"; }
+    if(r.type==="duel3"){ juist="alleen laagste stijgt 1"; fout="alleen hoogste zakt 1"; }
+    else if(r.type==="duel2"){ juist="duwt tegenstander 1 vak verder"; fout="zelf 1 vak terug, geen 2e kans"; }
     else{
       juist="+"+r.up+" "+plural(r.up,"plaats","plaatsen");
-      fout=r.down===0 ? "blijft staan" : "−"+r.down+" "+plural(r.down,"plaats","plaatsen");
+      fout=r.down===0 ? "blijft staan" : "\u2212"+r.down+" "+plural(r.down,"plaats","plaatsen");
     }
-    var faseLabel=r.fase ? "fase "+r.fase : (r.laatste3?"laatste 3":"");
     tr.innerHTML="<td><strong>Ronde "+(i+1)+"</strong>"+
-      (faseLabel?"<br><small style='color:var(--faint)'>"+faseLabel+"</small>":"")+"</td>"+
+      "<br><span class='round-title'>"+roundTitle(r)+"</span></td>"+
       "<td>"+playersLeft+"</td>"+
       "<td class='up'>"+juist+"</td>"+
       "<td class='down'>"+fout+"</td>"+
-      "<td>"+(i===rounds-1 ? "winnaar speelt de finale" : "laatste valt af")+"</td>";
+      "<td>"+(r.type==="duel2" ? "tot iemand valt \u2192 finale" : "laatste valt af")+"</td>";
     body.appendChild(tr);
   });
   $("finaleNote").innerHTML =
@@ -1169,7 +1132,7 @@ function buildPrompt(){
     "Maak een quiz in JSON-formaat voor het spel Switch, voor "+config.players+" spelers.",
     "",
     "BELANGRIJK — VERBERG DE VRAGEN:",
-    "- Toon de vragen en antwoorden NIET in je antwoord, want de spelers mogen ze vooraf niet zien.",
+    "- Toon de vragen, antwoorden, gekozen thema's en anagrammen NIET in je antwoord, want de spelers mogen ze vooraf niet zien.",
     "- Lever de JSON als downloadbaar bestand (bijvoorbeeld quiz.json) en zeg in de chat alleen: \"Klaar, download het bestand.\"",
     "- Kan je geen bestand maken, geef dan uitsluitend de JSON in één codeblok, zonder enige uitleg ervoor of erna, zodat ik hem blind kan kopiëren.",
     "",
@@ -1196,7 +1159,16 @@ function buildPrompt(){
     "- Het thema is telkens één woord van 4 tot 10 letters, in hoofdletters en zonder accenten of leestekens (dus POKEMON, niet POKÉMON). Het anagram bevat exact dezelfde letters als het thema, door elkaar gehusseld. Het voorbeeld hierboven (THEMA → TMHEA) toont alleen het formaat: gebruik THEMA zelf niet als thema. Past een onderwerp niet in één woord van 4 tot 10 letters, kies dan een kort themawoord dat het dekt, bijvoorbeeld TELEVISIE voor tv-programma's of LANDEN voor aardrijkskunde.",
     "- Leeftijd van de deelnemers: van "+ageFrom+" tot "+ageTo+" jaar. De jongste ("+ageFrom+") moet echt kunnen meedoen en de oudste ("+ageTo+") moet ook nog uitgedaagd worden: zet per ronde de makkelijkste vragen vooraan en de moeilijkste achteraan, verdeel de vragen over de leeftijden, en zorg dat elke leeftijdsgroep vragen heeft waarin ze kan uitblinken (ook vragen waar ouderen voordeel hebben, zoals tv, muziek en gebeurtenissen van vroeger).",
     "- De laatste twee rondes zijn duels (eerst met 3 spelers, daarna met 2): maak die vragen extra kort en snel te beantwoorden. Het duwduel met 2 spelers speelt door tot iemand van de ladder valt, zonder vragenlimiet; zijn de vragen van die ronde op, dan vult de app aan uit de finalevragen, dus zorg dat ook die daarvoor geschikt zijn. De beheerder en scheidsrechter kennen de antwoorden vooraf niet; het antwoord wordt pas na het antwoorden op het scherm getoond en dan beoordeeld, dus elk antwoord moet eenduidig juist of fout te beoordelen zijn.",
-    wensen ? "- Thema-wensen: "+wensen+". Verwerk die wensen in de rondes; zijn er meer rondes dan wensen, vul dan aan met andere afwisselende thema's, zonder thema's te herhalen. "+themaKeuze
+    wensen ? "- Thema-suggesties: "+wensen+". Dit zijn alleen richtingaanwijzers, geen thema's: gebruik geen enkele "+
+      "suggestie letterlijk als themawoord van een ronde, ook niet in enkelvoud of meervoud of als voor de hand liggend "+
+      "synoniem. Wie de suggesties invulde (de beheerder) speelt zelf mee en mag het anagram dus niet kunnen voorspellen. "+
+      "Kies per suggestie in plaats daarvan een gelinkt, smaller of aangrenzend subthema en maak dát het themawoord, met "+
+      "vragen die bij dat subthema passen en niet bij de brede suggestie. Bijvoorbeeld: bij 'films' kan het thema DISNEY, "+
+      "ANIMATIE of KASKRAKERS worden; bij 'wielrennen' RENNERS of PELOTON. Kies niet telkens het meest voor de hand "+
+      "liggende subthema, maar verras met de invalshoek: een subgenre, bekende figuren of plekken, materiaal, "+
+      "evenementen of geschiedenis binnen die context. Gebruik elke suggestie voor hoogstens één ronde; zijn er meer "+
+      "rondes dan suggesties, vul dan aan met andere afwisselende thema's zonder herhaling, en zijn er meer suggesties "+
+      "dan rondes, kies dan een deel ervan. "+themaKeuze
            : "- Kies voor elke ronde een ander, verrassend thema dat voor jong en oud leuk is. "+themaKeuze,
     "- Taal: Nederlands (Vlaams). Geen meerkeuzevragen: elk antwoord is kort, 1 tot 4 woorden of een getal.",
     "- Vul bij elk antwoord \"alternatieven\" in met aanvaardbare varianten: synoniemen, met en zonder lidwoord, getallen als cijfer én als woord (bv. \"6\" en \"zes\").",
@@ -1781,7 +1753,7 @@ function renderGameBar(){
   $("rulesBadge").innerHTML = inFinale
     ? "Juist: 1 plaats vooruit · Fout of pas: terug naar plaats 5"
     : (short ? esc(short)
-      : (r.fase?'Fase '+r.fase:'Laatste 3 rondes')+' \u00b7 Juist: <span class="up">+'+r.up+'</span> · Fout: <span class="down">'+
+      : roundTitle(r)+' \u00b7 Juist: <span class="up">+'+r.up+'</span> · Fout: <span class="down">'+
         (r.down===0?"blijft staan":"−"+r.down)+'</span> · Anagram: <span class="up">+1</span>');
 }
 
