@@ -621,7 +621,9 @@
     <p class="sub">Maak een spelkamer en geef de code door. Elke speler surft op zijn telefoon naar
        deze zelfde pagina, kiest <strong>“Ik speel mee”</strong>, vult de code in en tikt zijn eigen naam aan.
        Wie tijdens het spel als eerste op zijn naam drukt, licht groen op — op zijn telefoon én op dit tv-scherm —
-       en mag antwoorden. Zonder telefoons kan het ook: druk dan gewoon op de namen op dit scherm.</p>
+       en mag antwoorden. De telefoons hoeven niet op hetzelfde wifi-netwerk te zitten; mobiele data werkt ook.
+       De spelcode is meteen de sleutel van de kamer: alleen wie de code heeft, kan meespelen of meelezen.
+       Zonder telefoons kan het ook: druk dan gewoon op de namen op dit scherm.</p>
     <div class="room-box">
       <div class="room-code"><small>Spelcode</small><span id="roomCode">······</span></div>
       <div class="room-meta">
@@ -1894,22 +1896,116 @@ function endFinale(won){
   else sndBad();
 }
 
-/* ================= multiplayer (PeerJS) =================
+/* ================= multiplayer (MQTT) =================
    De host-browser (tv-scherm) is de spelserver: hij houdt de spelstand bij en
-   beslist wie eerst drukte. Telefoons verbinden rechtstreeks met de host via
-   WebRTC; alleen de eerste verbinding loopt via de gratis PeerJS-broker.
-   Er is geen account of eigen server nodig, maar het host-tabblad moet open
-   blijven tijdens het spel. */
+   beslist wie eerst drukte. Host en telefoons praten met elkaar via een
+   gratis publieke MQTT-broker over beveiligde websockets (wss). Dat werkt
+   ook als de telefoon niet op hetzelfde wifi-netwerk zit en wordt niet
+   geblokkeerd door NAT of firewalls, anders dan een rechtstreekse
+   WebRTC-verbinding tussen de toestellen.
+   De host publiceert de spelstand als "retained" bericht: een telefoon die
+   de code invoert, krijgt die stand meteen en weet zo of de spelkamer echt
+   open staat. Valt het host-tabblad weg, dan wist de broker dat bericht
+   automatisch (last will), zodat een oude code nooit als open spelkamer
+   blijft hangen. Er is geen account of eigen server nodig, maar het
+   host-tabblad moet open blijven tijdens het spel.
+   De broker is publiek, dus alles wordt versleuteld met de spelcode als
+   sleutel (AES-GCM; de sleutel en het topic worden met PBKDF2, 100.000
+   iteraties, uit de code afgeleid). Op de broker staan alleen een
+   onherkenbaar topic en versleutelde berichten: wie de code niet heeft,
+   kan namen, spelstand of antwoorden niet meelezen, ook niet met een
+   wildcard-abonnement op alle topics. */
+var MQTT_URL="wss://broker.emqx.io:8084/mqtt";
 var hostPeer=null, hostCode="", hostRoomOpen=false, hostConns={}, hostClaims={};
-var hostAdminName="", hostStartingWarned=false, hostRoomAttempts=0, rosterTimer=null;
+var hostAdminName="", hostStartingWarned=false, rosterTimer=null;
+var hostConnected=false, hostEverConnected=false, hostSweepTimer=null, hostSweepTick=0;
+var hostCrypto=null, hostCreating=false, hostRoomToken=0;
 var playerPeer=null, playerConn=null, playerCode="", playerName="", playerState=null;
 var playerConnOpen=false, playerConnecting=false, playerDisconnected=false;
 var playerError="", playerClaimError="", playerPendingClaim="", playerBuzzPending=false;
 var refereeData=null, playerPrevBuzzer=null, playerIntentionalClose=false;
+var playerCid="", playerPingTimer=null, playerGotState=false, playerLastHostSeen=0;
+var playerCrypto=null, playerToken=0;
 
-var MQTT_URL="wss://broker.emqx.io:8084/mqtt";
-function mpAvailable(){ return typeof mqtt!=="undefined"; }
-function mqttClient(){ return mqtt.connect(MQTT_URL,{connectTimeout:10000,reconnectPeriod:2000,clean:true}); }
+function mpAvailable(){
+  return typeof mqtt!=="undefined" && typeof crypto!=="undefined" &&
+    !!crypto.subtle && typeof TextEncoder!=="undefined";
+}
+function bytesToB64(bytes){
+  var s="";
+  for(var i=0;i<bytes.length;i+=8192){
+    s+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+  }
+  return btoa(s);
+}
+function b64ToBytes(str){
+  var bin=atob(str), bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
+/* Sleutel + topic uit de spelcode afleiden. De trage PBKDF2-afleiding
+   maakt het onhaalbaar om de code te raden uit het topic of uit een
+   onderschept bericht. */
+function deriveRoomCrypto(code){
+  var enc=new TextEncoder();
+  return crypto.subtle.importKey("raw",enc.encode(code),"PBKDF2",false,["deriveBits"])
+    .then(function(base){
+      return crypto.subtle.deriveBits(
+        {name:"PBKDF2",salt:enc.encode("switch-quiz-v2"),iterations:100000,hash:"SHA-256"},
+        base,384);
+    })
+    .then(function(bits){
+      var bytes=new Uint8Array(bits), topicId="";
+      for(var i=32;i<48;i++) topicId+=("0"+bytes[i].toString(16)).slice(-2);
+      return crypto.subtle.importKey("raw",bytes.slice(0,32),
+        {name:"AES-GCM"},false,["encrypt","decrypt"])
+        .then(function(key){
+          return {key:key,
+            hostTopic:"switchquiz/"+topicId+"/host",
+            playerTopic:"switchquiz/"+topicId+"/player"};
+        });
+    });
+}
+function encryptPayload(rc,obj){
+  var iv=crypto.getRandomValues(new Uint8Array(12));
+  return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},rc.key,
+      new TextEncoder().encode(JSON.stringify(obj)))
+    .then(function(ct){
+      var out=new Uint8Array(12+ct.byteLength);
+      out.set(iv,0); out.set(new Uint8Array(ct),12);
+      return bytesToB64(out);
+    });
+}
+function decryptPayload(rc,text){
+  var bytes;
+  try{ bytes=b64ToBytes(text); }catch(e){ return Promise.resolve(null); }
+  if(bytes.length<13) return Promise.resolve(null);
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.slice(0,12)},rc.key,bytes.slice(12))
+    .then(function(pt){
+      try{ return JSON.parse(new TextDecoder().decode(pt)); }
+      catch(e){ return null; }
+    })
+    .catch(function(){ return null; });
+}
+/* Versleuteld publiceren, in volgorde: berichten van dezelfde afzender
+   komen in dezelfde volgorde aan als ze verstuurd zijn. */
+function publishEncrypted(client,topic,rc,obj,opts){
+  if(!client || !rc) return Promise.resolve();
+  client.__sendQ=(client.__sendQ||Promise.resolve())
+    .then(function(){ return encryptPayload(rc,obj); })
+    .then(function(payload){
+      if(client.connected) client.publish(topic,payload,opts||{qos:1});
+    })
+    .catch(function(){/* verbinding weg */});
+  return client.__sendQ;
+}
+function mqttClient(will){
+  return mqtt.connect(MQTT_URL,{
+    connectTimeout:10000, reconnectPeriod:2000, keepalive:20, clean:true,
+    clientId:"switchquiz-"+Math.random().toString(36).slice(2,10)+Date.now().toString(36),
+    will:will
+  });
+}
 function rosterNames(){ return G ? G.order.concat(G.eliminated) : playerNames(); }
 function isClaimedConnected(name){
   return !!(name && hostClaims[name] && hostConns[hostClaims[name]]);
@@ -1949,14 +2045,21 @@ function publicState(){
   };
 }
 function sendTo(conn,msg){
-  try{
-    if(conn && conn.__mqtt && hostPeer){ hostPeer.publish("switchquiz/"+hostCode+"/host",JSON.stringify(Object.assign({to:conn.__mqtt},msg))); }
-    else if(conn && conn.__player && playerPeer){ playerPeer.publish("switchquiz/"+playerCode+"/player",JSON.stringify(Object.assign({from:window.__cid},msg))); }
-  }catch(e){/* verbinding weg */}
+  /* Alleen versturen als de verbinding echt open is: een druk die tijdens
+     een verbindingsdip in een wachtrij belandt, zou anders seconden later
+     alsnog binnenkomen en op de verkeerde vraag drukken. */
+  if(conn && conn.__mqtt && hostPeer && hostCrypto){
+    publishEncrypted(hostPeer,hostCrypto.hostTopic,hostCrypto,
+      Object.assign({to:conn.__mqtt},msg),{qos:1});
+  } else if(conn && conn.__player && playerPeer && playerCrypto){
+    publishEncrypted(playerPeer,playerCrypto.playerTopic,playerCrypto,
+      Object.assign({from:playerCid},msg),{qos:1});
+  }
 }
 function broadcastState(){
-  if(hostPeer&&hostRoomOpen){
-    hostPeer.publish("switchquiz/"+hostCode+"/host",JSON.stringify({type:"state",state:publicState()}),{retain:true});
+  if(hostPeer && hostRoomOpen && hostCrypto){
+    publishEncrypted(hostPeer,hostCrypto.hostTopic,hostCrypto,
+      {type:"state",state:publicState()},{qos:1,retain:true});
     sendRefereeUpdate();
   }
   if(!G) updateLobbyUI();
@@ -1992,15 +2095,21 @@ function scheduleRosterChanged(){
 function updateLobbyUI(){
   var codeEl=$("roomCode"); if(!codeEl) return;
   codeEl.textContent=hostRoomOpen?hostCode:"······";
-  $("roomDot").className="status-dot"+(hostRoomOpen?" on":"");
-  $("roomBtn").textContent=hostRoomOpen?"Sluit spelkamer":"Maak spelkamer";
+  $("roomDot").className="status-dot"+(hostRoomOpen&&hostConnected?" on":"");
+  $("roomBtn").textContent=(hostPeer||hostCreating)?"Sluit spelkamer":"Maak spelkamer";
   var roster=rosterNames();
   var claimed=roster.filter(function(n){ return hostClaims[n]; });
-  if(hostRoomOpen){
-    $("roomStatus").textContent="Spelkamer open. Spelers surfen naar deze pagina, kiezen “Ik speel mee” en vullen de code in.";
+  if(hostRoomOpen&&hostConnected){
+    $("roomStatus").textContent="Spelkamer open. Spelers surfen naar deze pagina, kiezen “Ik speel mee” en vullen de code in. De telefoon hoeft niet op hetzelfde wifi-netwerk te zitten.";
     $("lobbyCount").innerHTML="<strong style='color:var(--ink)'>"+claimed.length+" van "+roster.length+
       " spelers verbonden</strong>"+(hostAdminName?" · beheerder: <strong style='color:var(--gold)'>"+esc(hostAdminName)+"</strong>"
       :" · nog geen beheerder: één speler tikt op zijn telefoon “Ik ben beheerder”");
+  } else if(hostRoomOpen){
+    $("roomStatus").textContent="Verbinding met de verbindingsdienst onderbroken; opnieuw verbinden… Laat dit tabblad open staan: zodra de verbinding terug is, verbinden de telefoons vanzelf opnieuw met dezelfde code.";
+    $("lobbyCount").innerHTML="<strong style='color:var(--ink)'>"+claimed.length+" van "+roster.length+" spelers verbonden</strong>";
+  } else if(hostPeer||hostCreating){
+    $("roomStatus").textContent="Spelkamer wordt gemaakt…";
+    $("lobbyCount").textContent="";
   } else {
     $("roomStatus").textContent="Nog geen spelkamer. Maak er een zodra de spelersnamen hierboven kloppen.";
     $("lobbyCount").textContent="";
@@ -2019,37 +2128,104 @@ function makeRoomCode(){
   return code;
 }
 function createRoom(){
-  if(hostPeer) return;
+  if(hostPeer || hostCreating) return;
   if(!mpAvailable()){
-    $("roomStatus").textContent="De verbindingsbibliotheek kon niet geladen worden. Controleer je internetverbinding en herlaad de pagina; zonder telefoons kan je op dit scherm drukken.";
+    $("roomStatus").textContent="Verbinden met telefoons lukt niet in deze browser. Controleer je internetverbinding en herlaad de pagina; zonder telefoons kan je op dit scherm drukken.";
     return;
   }
   hostCode=makeRoomCode();
-  $("roomStatus").textContent="Spelkamer wordt gemaakt…";
-  hostPeer=mqttClient();
-  hostPeer.on("connect",function(){
-    hostPeer.subscribe("switchquiz/"+hostCode+"/player");
-    hostRoomOpen=true;
-    updateLobbyUI(); updateStartBar(); broadcastState();
-  });
-  hostPeer.on("message",function(topic,payload){
-    try{var msg=JSON.parse(payload.toString());}catch(e){return}
-    var cid=msg.from||"onbekend";
-    if(!hostConns[cid])hostConns[cid]={conn:{__mqtt:cid},name:""};
-    handleHostData(cid,msg);
-  });
-  hostPeer.on("error",function(err){
-    if(!hostRoomOpen)$("roomStatus").textContent="Spelkamer maken lukte niet. Controleer je internetverbinding en probeer opnieuw.";
+  hostRoomOpen=false; hostConnected=false; hostEverConnected=false;
+  hostCreating=true;
+  var token=++hostRoomToken;
+  updateLobbyUI();
+  deriveRoomCrypto(hostCode).then(function(rc){
+    if(token!==hostRoomToken) return;
+    hostCreating=false;
+    hostCrypto=rc;
+    /* Last will: valt dit tabblad weg zonder netjes te sluiten, dan wist de
+       broker de bewaarde spelstand, zodat de code daarna echt "niet
+       gevonden" is in plaats van een spookkamer. */
+    var client=mqttClient({topic:rc.hostTopic,payload:"",qos:1,retain:true});
+    hostPeer=client;
+    client.on("connect",function(){
+      if(hostPeer!==client) return;
+      hostConnected=true; hostEverConnected=true;
+      client.subscribe(rc.playerTopic,{qos:1});
+      hostRoomOpen=true;
+      updateLobbyUI(); updateStartBar(); broadcastState();
+    });
+    client.on("message",function(topic,payload){
+      if(hostPeer!==client) return;
+      var text=payload.toString();
+      client.__recvQ=(client.__recvQ||Promise.resolve()).then(function(){
+        return decryptPayload(rc,text);
+      }).then(function(msg){
+        if(hostPeer!==client || !msg || typeof msg!=="object") return;
+        var cid=String(msg.from||"");
+        if(!cid) return;
+        if(msg.type==="bye"){ hostConnGone(cid); return; }
+        if(!hostConns[cid]) hostConns[cid]={conn:{__mqtt:cid},name:"",lastSeen:Date.now()};
+        else hostConns[cid].lastSeen=Date.now();
+        if(msg.type==="ping") return;
+        handleHostData(cid,msg);
+      }).catch(function(){/* onleesbaar bericht negeren */});
+    });
+    client.on("close",function(){
+      if(hostPeer!==client) return;
+      hostConnected=false;
+      updateLobbyUI();
+    });
+    client.on("error",function(){
+      if(hostPeer!==client || hostEverConnected) return;
+      $("roomStatus").textContent="Verbinden met de verbindingsdienst lukt nog niet. Controleer de internetverbinding van dit scherm; we blijven het automatisch proberen. Lukt het niet, sluit de spelkamer en probeer opnieuw.";
+    });
+    if(hostSweepTimer) clearInterval(hostSweepTimer);
+    hostSweepTick=0;
+    hostSweepTimer=setInterval(hostSweep,5000);
+  }).catch(function(){
+    if(token!==hostRoomToken) return;
+    hostCreating=false; hostCode="";
+    updateLobbyUI();
+    $("roomStatus").textContent="Een beveiligde spelkamer maken lukte niet in deze browser. Herlaad de pagina en probeer opnieuw; zonder telefoons kan je op dit scherm drukken.";
   });
 }
-function closeRoom(){
-  Object.keys(hostConns).forEach(function(id){
-    sendTo(hostConns[id].conn,{type:"room-closed"});
-    
+function hostSweep(){
+  if(!hostPeer) return;
+  var now=Date.now();
+  /* Telefoons sturen elke paar seconden een ping. Wie 25 seconden niets
+     laat horen (scherm uit, app gesloten, verbinding weg), geeft zijn
+     naam vrij zodat hij opnieuw kan verbinden en zijn naam terugkrijgt. */
+  Object.keys(hostConns).forEach(function(cid){
+    if(now-(hostConns[cid].lastSeen||0)>25000) hostConnGone(cid);
   });
+  hostSweepTick++;
+  if(hostRoomOpen && hostConnected && hostCrypto && hostSweepTick%2===0){
+    publishEncrypted(hostPeer,hostCrypto.hostTopic,hostCrypto,
+      {type:"host-alive"},{qos:0});
+  }
+}
+function closeRoom(){
+  var client=hostPeer, rc=hostCrypto;
+  hostRoomToken++;
+  hostPeer=null; hostCrypto=null; hostCreating=false;
+  hostCode=""; hostRoomOpen=false; hostStartingWarned=false;
+  hostConnected=false; hostEverConnected=false;
+  if(hostSweepTimer){ clearInterval(hostSweepTimer); hostSweepTimer=null; }
   hostConns={}; hostClaims={}; hostAdminName="";
-  if(hostPeer){ try{ hostPeer.end(true); }catch(e){} }
-  hostPeer=null; hostCode=""; hostRoomOpen=false; hostStartingWarned=false;
+  if(client){
+    if(client.connected && rc){
+      publishEncrypted(client,rc.hostTopic,rc,{type:"room-closed"},{qos:1})
+        .then(function(){
+          /* Bewaarde spelstand wissen, anders blijft de oude code vindbaar. */
+          client.publish(rc.hostTopic,"",{qos:1,retain:true},function(){
+            try{ client.end(true); }catch(e){}
+          });
+        });
+      setTimeout(function(){ try{ client.end(true); }catch(e){} },1500);
+    } else {
+      try{ client.end(true); }catch(e){}
+    }
+  }
   updateLobbyUI(); updateStartBar();
 }
 function hostConnGone(peerId){
@@ -2180,10 +2356,38 @@ function showSetup(){
 }
 function disconnectPlayer(){
   playerIntentionalClose=true;
-  if(playerPeer){ try{ playerPeer.end(true); }catch(e){} }
-  playerPeer=null; playerConn=null; playerState=null; playerName="";
+  playerToken++;
+  if(playerPingTimer){ clearInterval(playerPingTimer); playerPingTimer=null; }
+  var client=playerPeer, rc=playerCrypto;
+  playerPeer=null; playerCrypto=null; playerConn=null; playerState=null; playerName="";
   playerConnOpen=false; playerConnecting=false; playerDisconnected=false;
   playerPendingClaim=""; playerBuzzPending=false; refereeData=null; playerPrevBuzzer=null;
+  playerGotState=false; playerLastHostSeen=0;
+  if(client){
+    if(client.connected && rc && playerCid){
+      /* Netjes afmelden, zodat de host de naam meteen vrijgeeft. */
+      publishEncrypted(client,rc.playerTopic,rc,
+        {type:"bye",from:playerCid},{qos:1})
+        .then(function(){ try{ client.end(true); }catch(e){} });
+      setTimeout(function(){ try{ client.end(true); }catch(e){} },1200);
+    } else {
+      try{ client.end(true); }catch(e){}
+    }
+  }
+}
+function sendClaim(name){
+  playerPendingClaim=name;
+  playerClaimError="";
+  playerSend({type:"claim",name:name});
+  setTimeout(function(){
+    if(playerPendingClaim===name){
+      playerPendingClaim="";
+      if(playerName!==name){
+        playerClaimError="Geen reactie van het tv-scherm. Staat de spelkamer daar nog open? Tik je naam opnieuw aan.";
+      }
+      renderPhone();
+    }
+  },6000);
 }
 function connectAsPlayer(code){
   code=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -2193,43 +2397,118 @@ function connectAsPlayer(code){
     return;
   }
   if(!mpAvailable()){
-    playerError="De verbindingsbibliotheek kon niet geladen worden. Controleer je internetverbinding en herlaad de pagina.";
+    playerError="Verbinden lukt niet in deze browser. Controleer je internetverbinding en herlaad de pagina.";
     renderPhone();
     return;
   }
+  var keepName=(code===playerCode)?playerName:"";
   disconnectPlayer();
   playerIntentionalClose=false;
-  playerCode=code; playerError=""; playerClaimError=""; playerConnecting=true;
+  if(!playerCid) playerCid="c"+Math.random().toString(36).slice(2,12);
+  playerCode=code; playerName=keepName;
+  playerError=""; playerClaimError=""; playerConnecting=true;
   renderPhone();
-  window.__cid=window.__cid||("c"+Math.random().toString(36).slice(2,10));
-  var gotState=false;
-  var timeout=setTimeout(function(){
-    if(!gotState){
-      playerConnecting=false;
-      playerError="Spelkamer "+code+" niet gevonden. Controleer de code en of het tv-scherm de spelkamer nog open heeft staan.";
-      disconnectPlayer(); playerCode=code; renderPhone();
-    }
-  },12000);
-  playerPeer=mqttClient();
-  playerConn={__player:true};
-  playerPeer.on("connect",function(){
-    playerPeer.subscribe("switchquiz/"+code+"/host");
-    playerConnOpen=true; playerConnecting=false; playerDisconnected=false;
-    sendTo(playerConn,{type:"hello"});
+  var token=++playerToken;
+  var roomTimer=null;
+  var brokerTimer=setTimeout(function(){
+    if(token!==playerToken || playerGotState) return;
+    if(playerPeer && playerPeer.connected) return;
+    playerConnecting=false;
+    playerError="De verbindingsdienst is niet bereikbaar vanaf deze telefoon. Controleer je internetverbinding (wifi of mobiele data) en probeer opnieuw.";
+    disconnectPlayer();
+    playerCode=code;
     renderPhone();
-  });
-  playerPeer.on("message",function(topic,payload){
-    try{var msg=JSON.parse(payload.toString());}catch(e){return}
-    if(msg.to&&msg.to!==window.__cid)return;
-    if(msg.type==="state"&&!gotState){gotState=true;clearTimeout(timeout);}
-    handlePlayerData(msg);
-  });
-  playerPeer.on("error",function(){
-    if(!gotState){playerError="Verbinden lukte niet. Controleer je internetverbinding en probeer opnieuw.";renderPhone();}
-  });
-  playerPeer.on("close",function(){
-    if(playerIntentionalClose)return;
-    playerConnOpen=false;playerDisconnected=true;renderPhone();
+  },12000);
+  deriveRoomCrypto(code).then(function(rc){
+    if(token!==playerToken) return null;
+    playerCrypto=rc;
+    /* Last will (versleuteld): valt deze telefoon weg, dan geeft de host
+       de naam vrij. */
+    return encryptPayload(rc,{type:"bye",from:playerCid}).then(function(willPayload){
+      if(token!==playerToken) return;
+      var client=mqttClient({topic:rc.playerTopic,payload:willPayload,qos:1,retain:false});
+      playerPeer=client;
+      playerConn={__player:true};
+      client.on("connect",function(){
+        if(playerPeer!==client) return;
+        client.subscribe(rc.hostTopic,{qos:1});
+        playerSend({type:"hello"});
+        if(playerName) sendClaim(playerName);
+        if(!playerGotState && !roomTimer){
+          /* De spelstand staat bewaard klaar bij de broker, dus als de kamer
+             open is, komt hij vrijwel meteen binnen. Niets binnen 8 seconden
+             betekent: deze code bestaat niet (meer). */
+          roomTimer=setTimeout(function(){
+            if(playerPeer!==client || playerGotState) return;
+            playerConnecting=false;
+            playerError="Spelkamer "+code+" niet gevonden. Controleer de code, en of op het tv-scherm de spelkamer open staat met precies deze code. Het tv-tabblad moet open blijven staan.";
+            disconnectPlayer();
+            playerCode=code;
+            renderPhone();
+          },8000);
+        }
+      });
+      client.on("message",function(topic,payload){
+        if(playerPeer!==client) return;
+        var text=payload.toString();
+        client.__recvQ=(client.__recvQ||Promise.resolve()).then(function(){
+          if(playerPeer!==client) return;
+          if(text===""){
+            /* Bewaarde spelstand gewist: host is weg of kamer gesloten. */
+            if(playerGotState){
+              playerGotState=false; playerState=null; playerConnOpen=false;
+              playerDisconnected=true;
+              playerError="De spelkamer is gesloten of het tv-scherm is weggevallen. Vraag de host om de spelkamer opnieuw te openen en verbind met de nieuwe code.";
+              renderPhone();
+            }
+            return;
+          }
+          return decryptPayload(rc,text).then(function(msg){
+            if(playerPeer!==client || !msg || typeof msg!=="object") return;
+            if(msg.to && msg.to!==playerCid) return;
+            playerLastHostSeen=Date.now();
+            if(msg.type==="host-alive") return;
+            if(msg.type==="state"){
+              if(!playerGotState){
+                playerGotState=true; playerConnecting=false; playerConnOpen=true;
+                playerError="";
+                if(roomTimer) clearTimeout(roomTimer);
+                clearTimeout(brokerTimer);
+              }
+              playerDisconnected=false;
+            }
+            handlePlayerData(msg);
+          });
+        }).catch(function(){/* onleesbaar bericht negeren */});
+      });
+      client.on("close",function(){
+        if(playerPeer!==client || playerIntentionalClose) return;
+        if(playerGotState && !playerDisconnected){
+          playerDisconnected=true;
+          playerBuzzPending=false;
+          renderPhone();
+        }
+      });
+      client.on("error",function(){/* automatisch opnieuw verbinden; timers beslissen */});
+      if(playerPingTimer) clearInterval(playerPingTimer);
+      playerPingTimer=setInterval(function(){
+        if(playerPeer!==client) return;
+        if(client.connected) playerSend({type:"ping"});
+        if(playerGotState && playerLastHostSeen &&
+           Date.now()-playerLastHostSeen>25000 && !playerDisconnected){
+          playerDisconnected=true;
+          renderPhone();
+        }
+      },4000);
+    });
+  }).catch(function(){
+    if(token!==playerToken) return;
+    clearTimeout(brokerTimer);
+    playerConnecting=false;
+    playerError="Een beveiligde verbinding maken lukte niet in deze browser. Herlaad de pagina en probeer opnieuw.";
+    disconnectPlayer();
+    playerCode=code;
+    renderPhone();
   });
 }
 function handlePlayerData(msg){
@@ -2238,8 +2517,16 @@ function handlePlayerData(msg){
     var prev=playerState;
     playerState=msg.state;
     playerBuzzPending=false;
-    if(playerName && playerPeer && playerState.claims[playerName]!==playerPeer.id){
-      playerName=""; refereeData=null;
+    if(playerName){
+      var myClaim=playerState.claims[playerName];
+      if(myClaim && myClaim!==playerCid){
+        /* Iemand anders heeft deze naam nu. */
+        playerName=""; refereeData=null;
+      } else if(!myClaim && !playerPendingClaim){
+        /* Claim weggevallen (host herstart, verbinding even weg):
+           dezelfde naam automatisch opnieuw claimen. */
+        sendClaim(playerName);
+      }
     }
     if(playerState.buzzer && playerState.buzzer===playerName && playerPrevBuzzer!==playerName){
       if(navigator.vibrate) navigator.vibrate(180);
@@ -2271,8 +2558,11 @@ function handlePlayerData(msg){
     if(playerState && playerState.phase==="finale") renderPhone();
   }
   else if(msg.type==="room-closed"){
-    playerConnOpen=false; playerDisconnected=true;
-    playerError="De host heeft de spelkamer gesloten.";
+    var code=playerCode;
+    disconnectPlayer();
+    playerCode=code;
+    playerDisconnected=true;
+    playerError="De host heeft de spelkamer gesloten. Verbind opnieuw zodra er een nieuwe spelcode op het tv-scherm staat.";
     renderPhone();
   }
 }
@@ -2355,7 +2645,7 @@ function renderPhone(){
   var app=$("phoneApp"); if(!app) return;
   var st=playerState;
 
-  if(!playerConnOpen || !st){
+  if(!st){
     app.innerHTML=
       "<h2>Meespelen</h2>"+
       '<p class="sub">Vul de spelcode in die op het tv-scherm staat. Daarna kies je je eigen naam '+
@@ -2379,24 +2669,28 @@ function renderPhone(){
     return;
   }
 
+  var connBanner=playerDisconnected
+    ? '<div class="phone-error">Verbinding even weggevallen — opnieuw verbinden… '+
+      "Laat deze pagina open staan; je naam en je plaats blijven van jou.</div>"
+    : "";
+
   if(!playerName){
     var roster=st.roster||st.order;
     app.innerHTML=
       '<div class="phone-top"><span>Spelkamer <strong>'+esc(playerCode)+"</strong></span></div>"+
+      connBanner+
       "<h2 style='margin-top:14px'>Wie ben jij?</h2>"+
       '<p class="sub">Tik je eigen naam aan. Die naam wordt je drukknop; niemand anders kan hem dan nog kiezen.</p>'+
       (playerClaimError?'<div class="phone-error">'+esc(playerClaimError)+"</div>":"")+
       '<div class="claim-list">'+roster.map(function(name){
-        var taken=st.claims[name] && (!playerPeer || st.claims[name]!==playerPeer.id);
+        var taken=st.claims[name] && st.claims[name]!==playerCid;
         return '<button type="button" class="phone-name" data-claim="'+esc(name)+'"'+
           (taken||playerPendingClaim?" disabled":"")+">"+esc(name)+
           (taken?' <small style="font-size:.85rem;color:var(--muted)">bezet</small>':"")+"</button>";
       }).join("")+"</div>";
     Array.prototype.forEach.call(app.querySelectorAll("[data-claim]"),function(btn){
       btn.addEventListener("click",function(){
-        playerPendingClaim=btn.getAttribute("data-claim");
-        playerClaimError="";
-        playerSend({type:"claim",name:playerPendingClaim});
+        sendClaim(btn.getAttribute("data-claim"));
         renderPhone();
       });
     });
@@ -2514,6 +2808,7 @@ function renderPhone(){
       ? '<button type="button" class="btn ghost" id="changeNameBtn" style="min-height:40px;padding:6px 12px">Andere naam</button>'
       : "")+
     "</div>"+
+    connBanner+
     '<p class="phone-status">'+esc(status)+"</p>"+
     '<p class="phone-sub">'+sub+"</p>"+
     extra+
@@ -2651,7 +2946,7 @@ $("demoBtn").addEventListener("click",function(){
   processQuizData(demoQuiz(),"voorbeeldvragen",true);
 });
 $("roomBtn").addEventListener("click",function(){
-  if(hostRoomOpen || hostPeer) closeRoom();
+  if(hostRoomOpen || hostPeer || hostCreating) closeRoom();
   else createRoom();
 });
 $("modeJoinBtn").addEventListener("click",showJoin);
