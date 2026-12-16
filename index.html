@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <style>
   :root{
     --bg:#040a2e; --bg2:#081238; --panel:#0a1748; --panel2:#0e1f5c;
@@ -665,6 +666,81 @@
     padding:8px 18px;font-size:.95rem;box-shadow:0 8px 24px rgba(0,0,0,.45);
     max-width:calc(100vw - 24px);text-align:center;
   }
+
+  /* ---------- QR, pauze/bewaren, voorlezen, antwoordteller, duels ---------- */
+  .qr-box{flex:0 0 auto;text-align:center}
+  .qr-frame{background:#fff;border-radius:14px;padding:10px;display:inline-block;line-height:0}
+  .qr-frame canvas{width:150px;height:150px}
+  .qr-box p{margin:8px 0 0;color:var(--muted);font-size:.92rem;max-width:190px}
+  .qr-box .qr-url{color:var(--teal);font-weight:700;word-break:break-all}
+  .save-box{margin-top:16px;border:1px dashed var(--line);border-radius:16px;padding:16px 18px}
+  .save-box h3{margin:0 0 4px;font-size:1.15rem}
+  .save-box p{margin:0;color:var(--muted)}
+  .chip .chip-tag{font-size:.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;line-height:1.15}
+  .chip.duel-in{border-color:var(--gold);box-shadow:0 0 20px rgba(255,165,31,.45),inset 0 -16px 22px rgba(255,165,31,.12)}
+  .chip.duel-in .chip-tag{color:var(--gold)}
+  .chip.duel-out{opacity:.38;border-style:dashed}
+  .chip.duel-out .chip-tag{color:var(--faint)}
+  .reading-note{
+    display:inline-flex;align-items:center;gap:9px;margin:14px auto 0;
+    border:2px solid var(--gold);background:rgba(255,165,31,.14);color:#ffe1a1;
+    border-radius:999px;padding:7px 18px;font-weight:800;
+  }
+  .reading-note .pulse-dot{width:11px;height:11px;border-radius:50%;background:var(--gold);
+    animation:readPulse .8s ease-in-out infinite alternate}
+  @keyframes readPulse{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1.25)}}
+  .answer-timer{margin:16px auto 0;max-width:520px;width:100%}
+  .answer-timer .at-num{
+    font-family:"Bricolage Grotesque",sans-serif;font-weight:800;line-height:1;
+    font-size:clamp(2.6rem,8vh,4.2rem);color:var(--teal);font-variant-numeric:tabular-nums;
+  }
+  .answer-timer .at-label{font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-size:.9rem}
+  .answer-timer .at-bar{height:12px;border-radius:99px;background:#061238;overflow:hidden;margin-top:10px}
+  .answer-timer .at-bar i{display:block;height:100%;background:var(--teal);border-radius:99px;transition:width .1s linear}
+  .answer-timer.low .at-num{color:var(--gold)}
+  .answer-timer.low .at-bar i{background:var(--gold)}
+  .answer-timer.time-up .at-num{color:#fff;font-size:clamp(2.2rem,7vh,3.6rem);
+    text-shadow:0 0 24px rgba(225,29,72,.95)}
+  .answer-timer.time-up .at-bar i{background:var(--red-deep);width:100%!important}
+  .answer-timer.time-up .at-label{color:#fecdd3}
+  #stage.time-up{border-color:var(--red-deep);animation:lastPulse .7s ease-in-out infinite alternate;
+    background:
+      radial-gradient(90px 90px at 50% 0%, rgba(225,29,72,.30) 0%, rgba(225,29,72,0) 70%),
+      repeating-linear-gradient(90deg, rgba(225,29,72,.07) 0 2px, rgba(225,29,72,0) 2px 44px),
+      linear-gradient(180deg,#3b0a24,#160818);}
+  .intro-points{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:20px auto 0;max-width:860px}
+  .intro-points span{border:1px solid var(--line);background:rgba(6,18,56,.75);border-radius:13px;
+    padding:10px 16px;font-weight:700;color:var(--muted)}
+  .intro-points span b{color:var(--ink)}
+  .intro-points .good b{color:var(--green)} .intro-points .bad b{color:var(--red)}
+  .own-buzz{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+  .own-buzz .own-buzz-status{
+    font-family:"Outfit",sans-serif;font-size:clamp(1rem,4.6vw,1.3rem);font-weight:700;
+    line-height:1.3;max-width:92%;
+  }
+  .own-buzz.listening{border-color:var(--gold);cursor:default;
+    box-shadow:0 8px 0 rgba(3,10,46,.6),0 0 30px rgba(255,165,31,.55)}
+  .own-buzz.duel-out{
+    background:repeating-linear-gradient(45deg,#16235c 0 16px,#101b4a 16px 32px);
+    border-color:var(--line);border-style:dashed;color:var(--faint);box-shadow:none;
+  }
+  .own-buzz.duel-in.ready{border-color:var(--green);
+    box-shadow:0 8px 0 rgba(3,10,46,.6),0 0 0 4px rgba(74,222,128,.4),0 0 28px rgba(74,222,128,.4)}
+  .own-buzz.time-up{
+    background:linear-gradient(180deg,#f43f5e,#be123c);border-color:var(--red);color:#fff;
+    animation:lastPulse .7s ease-in-out infinite alternate;
+  }
+  @media(max-width:700px){
+    .qr-frame canvas{width:132px;height:132px}
+    .answer-timer .at-num{font-size:2.6rem}
+    #game .gamebar .btn{padding:9px 12px}
+    #game .iconbtn{width:42px;height:42px}
+    #game .stage .big-name{font-size:2rem}
+    #game .stage .move-note{font-size:1rem;line-height:1.38}
+    .intro-points{gap:6px;margin-top:12px}
+    .intro-points span{padding:7px 11px;font-size:.92rem}
+    #game .stage.intro-stage{justify-content:flex-start}
+  }
 </style>
 </head>
 <body>
@@ -832,9 +908,9 @@
   <!-- ============ 3. TELEFOONS ============ -->
   <section class="panel" aria-labelledby="h-telefoons">
     <h2 id="h-telefoons">3 · Telefoons verbinden</h2>
-    <p class="sub">Maak een spelkamer en geef de code door. Spelers openen deze pagina op hun telefoon,
-       kiezen <strong>“Ik speel mee”</strong>, vullen de code in en tikken hun naam aan. Iedereen ziet alleen
-       zijn eigen drukknop (groen = eerst, rood = te laat); vraag en stand staan op dit tv-scherm.
+    <p class="sub">Maak een spelkamer en laat spelers de QR-code scannen: die brengt hen meteen naar
+       <strong>sdelr85.github.io/switch-quiz</strong> met de spelcode al ingevuld. Daarna tikken ze hun naam aan.
+       Iedereen ziet alleen zijn eigen drukknop (groen = eerst, rood = te laat); vraag en stand staan op dit tv-scherm.
        Hetzelfde wifi-netwerk is niet nodig. Zonder telefoons druk je gewoon op de namen hier.</p>
     <div class="room-box">
       <div class="room-code"><small>Spelcode</small><span id="roomCode">······</span></div>
@@ -845,6 +921,22 @@
           <button type="button" class="btn teal" id="roomBtn">Maak spelkamer</button>
         </div>
       </div>
+      <div class="qr-box">
+        <div class="qr-frame" id="joinQr" aria-label="QR-code om mee te spelen"></div>
+        <p id="joinQrText">Scan met je telefoon om mee te spelen<br /><span class="qr-url">sdelr85.github.io/switch-quiz</span></p>
+      </div>
+    </div>
+    <div class="save-box">
+      <h3>Pauzeren en later verder spelen</h3>
+      <p>Stop je na een ronde? Pauzeer het spel op het tv-scherm en download daar het bewaarbestand.
+         Laad dat bestand hier later opnieuw in, maak een nieuwe spelkamer en iedereen verbindt opnieuw
+         met zijn naam — wie al afgevallen was, blijft afgevallen. Het bewaarbestand bevat de vragen:
+         deel het niet met de spelers en open het niet zelf.</p>
+      <div class="btnrow">
+        <label class="btn" for="saveFileInput">Laad bewaarbestand</label>
+        <input type="file" id="saveFileInput" accept=".json,application/json,text/plain" class="hidden" />
+      </div>
+      <div class="feedback" id="saveFeedback" aria-live="polite"></div>
     </div>
     <div class="lobby-roster" id="lobbyRoster" aria-live="polite"></div>
     <p class="sub" style="margin:16px 0 0"><strong style="color:var(--ink)">Beheerder:</strong> één speler kiest
@@ -889,9 +981,12 @@
     <span class="badge theme hidden" id="themeBadge"></span>
     <span class="badge" id="rulesBadge"></span>
     <span class="spacer"></span>
-    <button type="button" class="btn ghost" id="fullscreenBtn" aria-label="Volled scherm aan of uit">
+    <button type="button" class="btn ghost" id="fullscreenBtn" aria-label="Volledig scherm aan of uit">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-      <span class="fs-label" id="fullscreenLabel">Volled scherm</span>
+      <span class="fs-label" id="fullscreenLabel">Volledig scherm</span>
+    </button>
+    <button type="button" class="iconbtn" id="pauseBtn" aria-label="Pauzeer het spel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5v14"/><path d="M15 5v14"/></svg>
     </button>
     <button type="button" class="iconbtn" id="soundBtn" aria-label="Geluid aan of uit"></button>
     <button type="button" class="btn ghost" id="quitBtn">Stop spel</button>
@@ -1111,7 +1206,7 @@ function renderRules(){
     "<b>Finale:</b> de winnaar moet in <b>"+config.finaleSeconds+" seconden</b> van <b>plaats 5 naar 1</b>. "+
     "Juist is één plaats vooruit; fout of “pas” is terug naar 5. "+
     "De vragen zijn een mix van de rondethema's; alleen de scheidsrechter ziet de antwoorden, op zijn telefoon. "+
-    "Finalevragen die in het duwduel al gebruikt zijn, worden in de finale overgeslagen.";
+    "Een vraag die al gesteld is, komt nooit terug — niet in het duwduel en niet in de finale.";
   $("demoNote").textContent = config.players<=7
     ? "De voorbeeldvragen bevatten 6 thema's met 6 vragen per ronde — handig om het spel te testen of snel te spelen met maximaal 7 spelers."
     : "De voorbeeldvragen werken tot 7 spelers. Voor "+config.players+" spelers genereer je vragen met de prompt hierboven.";
@@ -1172,7 +1267,8 @@ function buildPrompt(){
            : "- Kies voor elke ronde een ander, verrassend thema dat voor jong en oud leuk is. "+themaKeuze,
     "- Taal: Nederlands (Vlaams). Geen meerkeuzevragen: elk antwoord is kort, 1 tot 4 woorden of een getal.",
     "- Vul bij elk antwoord \"alternatieven\" in met aanvaardbare varianten: synoniemen, met en zonder lidwoord, getallen als cijfer én als woord (bv. \"6\" en \"zes\").",
-    "- Vermijd vragen met meerdere mogelijke antwoorden, vragen over heel recente gebeurtenissen en dubbele vragen.",
+    "- Vermijd vragen met meerdere mogelijke antwoorden en vragen over heel recente gebeurtenissen.",
+    "- Elke vraag in de hele quiz is uniek: geen enkele vraag mag herhaald worden, ook niet tussen de rondes en de finale onderling, en ook niet licht herformuleerd met hetzelfde antwoord. Een gestelde vraag komt in het spel nooit terug, dus dubbele vragen zouden het spel inkorten.",
     "- Controleer dat elk antwoord feitelijk juist is."
   ];
   return lines.join("\n");
@@ -1247,9 +1343,19 @@ function validateQuiz(data){
     var alt=Array.isArray(v.alternatieven)?v.alternatieven.map(String):[];
     cleanFinale.push({vraag:vraag,antwoord:antwoord,alternatieven:alt});
   });
+  var seenQ={}, dupCount=0;
+  cleanRounds.forEach(function(r){ r.vragen.forEach(function(q){
+    var k=normalize(q.vraag); if(seenQ[k]) dupCount++; else seenQ[k]=true; }); });
+  cleanFinale.forEach(function(q){
+    var k=normalize(q.vraag); if(seenQ[k]) dupCount++; else seenQ[k]=true; });
+  if(dupCount)
+    warnings.push("Deze quiz bevat "+dupCount+" dubbele "+plural(dupCount,"vraag","vragen")+
+      " (dezelfde vraag meer dan één keer, in rondes en/of finale). Dubbele vragen worden in het spel overgeslagen, "+
+      "zodat geen enkele vraag twee keer gesteld wordt; een ronde kan daardoor korter worden.");
   if(cleanFinale.length<finaleNeededCount() && !quizQuietCounts)
     warnings.push("Er zijn "+cleanFinale.length+" finalevragen; de prompt vraagt er minstens "+finaleNeededCount()+
-      " (seconden/2+20). Geen probleem: de app vult de finalevoorraad aan met rondevragen en hergebruikt ze geschud, zodat de vragen nooit opraken voor de timer afloopt.");
+      " (seconden/2+20). Let op: gestelde vragen komen nooit terug, ook niet in het duwduel of de finale. "+
+      "Met te weinig finalevragen kan de voorraad opraken voor de finale beslist is; genereer er dan liever meer.");
   if(errors.length) return {errors:errors,warnings:warnings,quiz:null};
   return {errors:[],warnings:warnings,quiz:{
     titel:String(data.titel||"Switch Quiz").trim()||"Switch Quiz",
@@ -1279,6 +1385,7 @@ function showFeedback(result, sourceLabel){
   broadcastState();
 }
 function processQuizData(data, sourceLabel, quietCounts){
+  clearResumePending();
   rawQuiz=data; quizSource=sourceLabel||""; quizQuietCounts=!!quietCounts;
   var result=validateQuiz(data);
   loadedQuiz=result.quiz;
@@ -1306,7 +1413,18 @@ function revalidate(){
 }
 function updateStartBar(){
   var btn=$("startBtn"), sum=$("startSummary");
-  if(loadedQuiz){
+  if(resumePending && G){
+    btn.disabled=false;
+    btn.lastChild.textContent=" Hervat het spel";
+    sum.innerHTML="<strong>Bewaard spel klaar om te hervatten:</strong> ronde "+(G.round+1)+" van "+
+      G.quiz.rondes.length+", nog "+G.order.length+" spelers in het spel"+
+      (G.eliminated.length?" ("+esc(G.eliminated.join(", "))+" al afgevallen en blijft afgevallen)":"")+
+      "."+(hostRoomOpen
+        ? "<br>Spelkamer <strong>"+esc(hostCode)+"</strong>: laat iedereen opnieuw verbinden en zijn naam kiezen, klik daarna op Hervat."
+        : "<br>Maak hierboven een nieuwe spelkamer, laat iedereen opnieuw verbinden en zijn naam kiezen, klik daarna op Hervat.")+
+      "<br>Laat dit tabblad open tijdens het spel.";
+  } else if(loadedQuiz){
+    btn.lastChild.textContent=" Start de quiz";
     btn.disabled=false;
     sum.innerHTML="<strong>“"+esc(loadedQuiz.titel)+"” staat klaar</strong> voor "+config.players+
       " spelers in "+loadedQuiz.rondes.length+" "+plural(loadedQuiz.rondes.length,"ronde","rondes")+
@@ -1436,6 +1554,208 @@ function confettiBurst(big){
 /* ================= spelstatus ================= */
 var G=null;
 
+var resumePending=false; /* bewaard spel geladen, wacht op hervatten */
+function clearResumePending(){
+  if(resumePending){ resumePending=false; if(G && G.phase==="paused") G=null; }
+}
+
+/* ---------- geen enkele vraag twee keer ----------
+   Elke gestelde vraag wordt gemarkeerd zodra ze verschijnt. Dubbele vragen
+   in de aangeleverde quiz worden bij de start eruit gefilterd (een ronde
+   wordt zo nodig aangevuld uit de finalevoorraad), het duwduel vult alleen
+   aan met nog niet gestelde finalevragen en de finale gebruikt alleen
+   vragen die nog nooit gesteld zijn. Op is op: er wordt nooit hergebruikt. */
+function qKey(q){ return normalize(q && q.vraag); }
+function markUsed(q){ if(G && q) G.usedQuestions[qKey(q)]=true; }
+function isUsed(q){ return !!(G && q && G.usedQuestions[qKey(q)]); }
+function dedupeQuizForGame(quiz){
+  var seen={};
+  var rounds=quiz.rondes.map(function(r){
+    return {thema:r.thema, anagram:r.anagram, origCount:r.vragen.length,
+      vragen:r.vragen.filter(function(q){
+        var k=qKey(q); if(seen[k]) return false; seen[k]=true; return true;
+      })};
+  });
+  var finale=quiz.finale.filter(function(q){
+    var k=qKey(q); if(seen[k]) return false; seen[k]=true; return true;
+  });
+  rounds.forEach(function(r){
+    while(r.vragen.length<r.origCount && finale.length>20) r.vragen.push(finale.shift());
+    while(r.vragen.length<3 && finale.length) r.vragen.push(finale.shift());
+    delete r.origCount;
+  });
+  return {titel:quiz.titel, rondes:rounds, finale:finale};
+}
+
+/* ---------- vraag voorlezen (alleen als geluid aan staat) ----------
+   Tijdens het voorlezen kan niemand drukken: niet op de telefoon, niet op
+   het tv-scherm en niet met het toetsenbord. Pas als de vraag helemaal
+   voorgelezen is, gaan de drukknoppen open. */
+function speechAvailable(){
+  return soundOn && ("speechSynthesis" in window) &&
+    typeof SpeechSynthesisUtterance!=="undefined";
+}
+function cancelSpeech(){
+  try{ if("speechSynthesis" in window) speechSynthesis.cancel(); }catch(e){}
+  if(G) G.reading=false;
+}
+function finishReading(serial){
+  if(G && G.questionSerial===serial && G.phase==="buzz" && G.reading){
+    G.reading=false; G.readDoneSerial=serial;
+    renderGame(false);
+  }
+}
+function makeUtterance(text){
+  var u=new SpeechSynthesisUtterance(text);
+  u.lang="nl-BE"; u.rate=1; u.pitch=1;
+  var voices=speechSynthesis.getVoices()||[];
+  var nl=voices.filter(function(v){ return /^nl/i.test(v.lang||""); });
+  var pick=nl.filter(function(v){ return /nl[-_]BE/i.test(v.lang||""); })[0]||nl[0];
+  if(pick) u.voice=pick;
+  return u;
+}
+/* Dezelfde Vlaams/Nederlandse computerstem als presentator: ronde inleiden,
+   thema onthullen, afvaller en winnaar benoemen. Presentatorzinnen blokkeren
+   het drukken niet; alleen het voorlezen van de vraag doet dat. */
+function speakPresenter(text){
+  if(!speechAvailable() || (G && G.reading)) return;
+  try{
+    var u=makeUtterance(text);
+    speechSynthesis.cancel();
+    setTimeout(function(){
+      if(G && G.reading) return;
+      try{ speechSynthesis.speak(u); }catch(e){}
+    },60);
+  }catch(e){}
+}
+function announceRoundIntro(){
+  if(!G) return;
+  var rule=currentRules(), line;
+  if(rule.type==="duel3")
+    line="Ronde "+(G.round+1)+": duel. Nog drie spelers. Eerst het anagram, daarna duels om en om: "+
+      "plaats één tegen twee, dan plaats twee tegen drie. Alleen de twee duelspelers mogen drukken.";
+  else if(rule.type==="duel2")
+    line="Ronde "+(G.round+1)+": duwen. Nog twee spelers op een ladder van acht vakken. "+
+      "Duw elkaar van de ladder; wie blijft staan, speelt de finale.";
+  else
+    line="Ronde "+(G.round+1)+": "+roundTitle(rule)+". Nog "+G.order.length+" spelers. "+
+      "Juist antwoord is "+rule.up+" "+plural(rule.up,"plaats","plaatsen")+" vooruit"+
+      (rule.down===0?", fout is blijven staan.":", fout is "+rule.down+" "+plural(rule.down,"plaats","plaatsen")+" terug.");
+  speakPresenter(line);
+}
+function speakQuestion(text, serial){
+  var done=false;
+  function finish(){ if(!done){ done=true; finishReading(serial); } }
+  try{
+    var u=makeUtterance(text);
+    u.onend=finish; u.onerror=finish;
+    speechSynthesis.cancel();
+    setTimeout(function(){
+      if(!G || G.questionSerial!==serial || G.phase!=="buzz" || !G.reading) return;
+      try{ speechSynthesis.speak(u); }catch(e){ finish(); }
+    },60);
+    /* Veiligheid: als het einde-signaal uitblijft, gaan de knoppen toch open. */
+    var estimate=Math.min(30000, Math.max(4000, text.length*95+2500));
+    setTimeout(finish, estimate);
+  }catch(e){ finish(); }
+}
+function startReadingCurrent(){
+  if(!G || G.phase!=="buzz") return;
+  if(!speechAvailable()){ G.reading=false; G.readDoneSerial=G.questionSerial; return; }
+  G.reading=true;
+  renderGame(false);
+  speakQuestion(currentQuestion().vraag, G.questionSerial);
+}
+/* Naar een nieuwe vraag: duel bepalen, vraag als gesteld markeren,
+   voorlezen als geluid aan staat, daarna pas drukken. */
+function enterBuzz(){
+  setupDuelForQuestion();
+  var q=currentQuestion();
+  if(!q){
+    G.phase="push-exhausted"; G.reading=false; G.buzzer=null;
+    renderGame(false);
+    return;
+  }
+  G.phase="buzz";
+  G.questionSerial=(G.questionSerial||0)+1;
+  markUsed(q);
+  G.answerTimeUp=false;
+  G.reading=speechAvailable();
+  renderGame(false);
+  if(G.reading){
+    var spoken=q.vraag;
+    if(currentRules().type==="duel3" && G.duelPair)
+      spoken="Duel: "+G.duelPair[0]+" tegen "+G.duelPair[1]+". "+q.vraag;
+    speakQuestion(spoken, G.questionSerial);
+  }
+}
+
+/* ---------- 5 seconden antwoordtijd na het drukken ----------
+   De teller loopt op tv en op de telefoons. Is de tijd om, dan verandert
+   het scherm duidelijk (rood, "TIJD OM!"), maar de beheerder kan daarna
+   nog altijd het antwoord tonen en juist of fout kiezen. */
+var answerTimerInt=null;
+function clearAnswerTimer(){
+  if(answerTimerInt){ clearInterval(answerTimerInt); answerTimerInt=null; }
+  if(G) G.answerDeadline=0;
+}
+function answerTimerHTML(){
+  if(G.answerTimeUp){
+    return '<div class="answer-timer time-up" id="answerTimer" role="timer" aria-label="Tijd om">'+
+      '<div class="at-num" id="answerTimerNum">TIJD OM!</div>'+
+      '<div class="at-label">De 5 seconden zijn voorbij</div>'+
+      '<div class="at-bar"><i id="answerTimerBar" style="width:100%"></i></div></div>';
+  }
+  return '<div class="answer-timer" id="answerTimer" role="timer" aria-label="Antwoordtijd">'+
+    '<div class="at-num" id="answerTimerNum">5</div>'+
+    '<div class="at-label">seconden om te antwoorden</div>'+
+    '<div class="at-bar"><i id="answerTimerBar" style="width:100%"></i></div></div>';
+}
+function updateAnswerTimerUI(){
+  if(!G) return;
+  var box=$("answerTimer"), num=$("answerTimerNum"), bar=$("answerTimerBar");
+  if(!box || !num || !bar) return;
+  if(G.answerTimeUp){
+    box.className="answer-timer time-up";
+    num.textContent="TIJD OM!";
+    bar.style.width="100%";
+    var label=box.querySelector(".at-label");
+    if(label) label.textContent="De 5 seconden zijn voorbij";
+    return;
+  }
+  var left=Math.max(0,(G.answerDeadline||0)-Date.now());
+  var secs=Math.ceil(left/1000);
+  num.textContent=secs;
+  bar.style.width=(left/50)+"%";
+  box.className="answer-timer"+(secs<=2?" low":"");
+}
+function tickAnswerTimer(){
+  if(!G || (G.phase!=="answer" && G.phase!=="anagram-answer")){
+    clearAnswerTimer(); return;
+  }
+  if(!G.answerTimeUp && Date.now()>=(G.answerDeadline||0)){
+    G.answerTimeUp=true;
+    beep(196,.35,"sawtooth"); beep(196,.35,"sawtooth",.4);
+    speakPresenter("Tijd om!");
+    if(navigator.vibrate) navigator.vibrate([120,60,120]);
+    var stage=$("stage"); if(stage) stage.classList.add("time-up");
+    var hint=document.querySelector("#stage .hint");
+    if(hint) hint.innerHTML="<strong style='color:#fecdd3'>Tijd om!</strong> "+
+      "De beheerder toont nu het antwoord en beslist of het nog op tijd en juist was.";
+    updateAnswerTimerUI();
+    broadcastState();
+    return;
+  }
+  updateAnswerTimerUI();
+}
+function startAnswerTimer(){
+  clearAnswerTimer();
+  G.answerTimeUp=false;
+  G.answerDeadline=Date.now()+5000;
+  answerTimerInt=setInterval(tickAnswerTimer,100);
+}
+
+
 function startGame(){
   if(!loadedQuiz) return;
   if(hostRoomOpen){
@@ -1450,13 +1770,16 @@ function startGame(){
     }
   }
   hostStartingWarned=false;
+  resumePending=false;
   G={
-    quiz:loadedQuiz,
+    quiz:dedupeQuizForGame(loadedQuiz),
     rules:rulesFor(config.players),
     order:playerNames(),
     eliminated:[],
     round:0, qIndex:0,
-    phase:"anagram-buzz",
+    phase:"round-intro",
+    usedQuestions:{}, questionSerial:0, reading:false, readDoneSerial:0,
+    answerDeadline:0, answerTimeUp:false, resumePhase:"",
     tried:{}, buzzer:null,
     duelPair:null, duelLabel:"",
     pushA:null, pushB:null, pushOffset:0, pushFallen:null,
@@ -1474,10 +1797,12 @@ function startGame(){
   document.body.classList.add("game-active");
   window.scrollTo(0,0);
   renderGame(false);
+  announceRoundIntro();
 }
 function stopGame(){
+  cancelSpeech(); clearAnswerTimer();
   if(G && G.finaleTimer) clearInterval(G.finaleTimer);
-  G=null;
+  G=null; resumePending=false;
   $("game").style.display="none";
   document.body.classList.remove("game-active");
   $("setupWrap").classList.remove("hidden");
@@ -1505,8 +1830,9 @@ function currentQuestion(){
    de andere speler geen tweede kans op dezelfde vraag. Bij offset +4
    valt B rechts van de ladder, bij offset -4 valt A links eraf.
    Er is geen vragenlimiet: doorspelen tot iemand valt. Zijn de
-   rondevragen op, dan wordt aangevuld uit de finalevragen; raakt ook
-   die voorraad op, dan worden alle vragen opnieuw geschud hergebruikt. */
+   rondevragen op, dan wordt aangevuld uit de finalevragen die nog nooit
+   gesteld zijn. Een gestelde vraag komt nooit terug; raakt de hele
+   voorraad op, dan kiest de beheerder de winnaar op het tv-scherm. */
 function isPushDuel(){
   return !!(G && currentRules().type==="duel2" && G.pushA && G.pushB);
 }
@@ -1516,13 +1842,13 @@ function pushPositions(){
 function setupPushDuel(){
   G.pushA=G.order[0]; G.pushB=G.order[1];
   G.pushOffset=0; G.pushFallen=null;
-  G.pushRoundCount=currentRound().vragen.length;
-  G.pushQueue=currentRound().vragen.slice();
+  G.pushQueue=currentRound().vragen.filter(function(q){ return !isUsed(q); });
+  G.pushRoundCount=G.pushQueue.length;
   var seen={};
-  G.pushQueue.forEach(function(q){ seen[normalize(q.vraag)]=true; });
+  G.pushQueue.forEach(function(q){ seen[qKey(q)]=true; });
   G.pushFinaleDeck=shuffle(G.quiz.finale).filter(function(q){
-    var k=normalize(q.vraag);
-    if(seen[k]) return false;
+    var k=qKey(q);
+    if(seen[k] || isUsed(q)) return false;
     seen[k]=true; return true;
   });
   G.pushUsedFinale={};
@@ -1530,24 +1856,18 @@ function setupPushDuel(){
 }
 function ensurePushQuestion(index){
   while(G.pushQueue.length<=index){
-    if(!G.pushFinaleDeck.length){
-      var all=G.quiz.finale.slice(), seen={}, deck=[];
-      G.quiz.rondes.forEach(function(r){ all=all.concat(r.vragen); });
-      shuffle(all).forEach(function(q){
-        var k=normalize(q.vraag);
-        if(!seen[k]){ seen[k]=true; deck.push(q); }
-      });
-      var last=G.pushQueue[G.pushQueue.length-1];
-      if(deck.length>1 && last && normalize(deck[0].vraag)===normalize(last.vraag))
-        deck.push(deck.shift());
-      G.pushFinaleDeck=deck;
+    /* Alleen nog nooit gestelde vragen aanvullen; op is op. */
+    var next=null;
+    while(G.pushFinaleDeck.length){
+      var cand=G.pushFinaleDeck.shift();
+      if(!isUsed(cand)){ next=cand; break; }
     }
-    var next=G.pushFinaleDeck.shift();
     if(!next) break;
     G.pushQueue.push(next);
   }
   var q=G.pushQueue[index];
-  if(q && index>=G.pushRoundCount) G.pushUsedFinale[normalize(q.vraag)]=true;
+  if(q && index>=G.pushRoundCount) G.pushUsedFinale[qKey(q)]=true;
+  return q||null;
 }
 function isPushGeneralQuestion(){
   return isPushDuel() && G.qIndex>=G.pushRoundCount;
@@ -1600,6 +1920,7 @@ function renderStandings(animate){
         chip.type="button";
         chip.className="chip ladder-slot "+(name===G.pushA?"player-a":"player-b")+
           ((slot===1||slot===8)&&!G.pushFallen?" edge-danger":"")+
+          (G.phase==="buzz"?" duel-in":"")+
           (G.buzzer===name?" buzzed":"");
         chip.setAttribute("data-name",name);
         chip.title=name+" — vak "+slot+(hostAdminName===name?" (beheerder)":"");
@@ -1607,6 +1928,7 @@ function renderStandings(animate){
         chip.setAttribute("aria-label","Vak "+slot+": "+name+
           (chip.disabled?"":" — tik als "+name+" eerst drukte"));
         chip.innerHTML='<span class="n">'+slot+'</span><span class="pname">'+esc(name)+'</span>'+
+          (G.phase==="buzz"?'<span class="chip-tag">speelt duel</span>':"")+
           (hostAdminName===name?'<span class="admin-tag">beheerder</span>':"");
         chip.addEventListener("click",function(){ onBuzz(name); });
         box.appendChild(chip);
@@ -1617,15 +1939,18 @@ function renderStandings(animate){
   G.order.forEach(function(name,i){
     var chip=document.createElement("button");
     chip.type="button";
+    var duelOut=(G.phase==="buzz"&&G.duelPair&&G.duelPair.indexOf(name)<0);
+    var duelIn=(G.phase==="buzz"&&G.duelPair&&G.duelPair.indexOf(name)>=0);
     chip.className="chip"+(i===0?" leader":"")+(i===G.order.length-1&&G.order.length>1?" last":"")+
-      (G.buzzer===name?" buzzed":"")+
-      ((G.tried[name]||(G.phase==="buzz"&&G.duelPair&&G.duelPair.indexOf(name)<0))&&G.buzzer!==name?" tried":"");
+      (G.buzzer===name?" buzzed":"")+(duelIn?" duel-in":"")+(duelOut?" duel-out":"")+
+      ((G.tried[name]&&G.buzzer!==name)?" tried":"");
     chip.setAttribute("data-name",name);
     chip.title=name+(hostAdminName===name?" (beheerder)":"");
     chip.disabled=!canBuzz(name);
     chip.setAttribute("aria-label","Plaats "+(i+1)+": "+name+
       (chip.disabled?"":" — tik als "+name+" eerst drukte"));
     chip.innerHTML='<span class="n">'+(i+1)+'</span><span class="pname">'+esc(name)+'</span>'+
+      (duelIn?'<span class="chip-tag">speelt duel</span>':(duelOut?'<span class="chip-tag">wacht</span>':""))+
       (hostAdminName===name?'<span class="admin-tag">beheerder</span>':"");
     chip.addEventListener("click",function(){ onBuzz(name); });
     box.appendChild(chip);
@@ -1670,6 +1995,7 @@ function questionCounterInfo(){
     isAlmost:!unlimited && inQuestions && total>1 && G.qIndex===total-2};
 }
 function questionCounterHTML(){
+  if(G.phase==="round-intro" || G.phase==="paused" || G.phase==="push-exhausted") return "";
   var info=questionCounterInfo();
   if(G.phase.indexOf("anagram")===0){
     return '<div class="q-counter"><span class="q-pill">Anagram · daarna '+
@@ -1718,7 +2044,13 @@ function renderGameBar(){
   $("roundLabel").textContent = inFinale ? "Finale" :
     "Ronde "+(G.round+1)+" van "+G.quiz.rondes.length;
   var qBadge=$("questionBadge"), info=questionCounterInfo();
-  if(inFinale || G.phase==="round-end"){
+  if(G.phase==="round-intro"){
+    qBadge.textContent="Uitleg · "+roundTitle(currentRules());
+    qBadge.className="badge question-count";
+  } else if(G.phase==="paused"){
+    qBadge.textContent="Gepauzeerd";
+    qBadge.className="badge question-count almost";
+  } else if(inFinale || G.phase==="round-end"){
     qBadge.classList.add("hidden");
   } else if(G.phase.indexOf("anagram")===0){
     qBadge.textContent=info.unlimited?"Anagram · duwduel":"Anagram";
@@ -1739,7 +2071,9 @@ function renderGameBar(){
     qBadge.className="badge question-count"+(info.isLast?" last":(info.isAlmost?" almost":""));
   }
   var theme=$("themeBadge");
-  if(!inFinale && G.phase.indexOf("anagram")!==0 && isPushGeneralQuestion()){
+  if(G.phase==="round-intro" || G.phase==="paused"){
+    theme.textContent=""; theme.className="badge theme hidden";
+  } else if(!inFinale && G.phase.indexOf("anagram")!==0 && isPushGeneralQuestion()){
     theme.textContent="Algemeen thema · zoals in de finale";
     theme.className="badge theme general";
   } else if(!inFinale && G.phase.indexOf("anagram")!==0){
@@ -1767,7 +2101,7 @@ function progressDots(){
   return html+"</div>";
 }
 function canBuzz(name){
-  if(!G || (G.phase!=="buzz" && G.phase!=="anagram-buzz")) return false;
+  if(!G || G.reading || (G.phase!=="buzz" && G.phase!=="anagram-buzz")) return false;
   if(G.order.indexOf(name)<0 || G.tried[name]) return false;
   if(G.phase==="buzz" && G.duelPair && G.duelPair.indexOf(name)<0) return false;
   return true;
@@ -1811,9 +2145,82 @@ function renderGame(animateStandings){
   renderGameBar();
   renderStandings(!!animateStandings);
   var stage=$("stage"), r=currentRound();
+  stage.classList.toggle("time-up",
+    !!(G.answerTimeUp && (G.phase==="answer" || G.phase==="anagram-answer")));
+  stage.classList.toggle("intro-stage",
+    G.phase==="round-intro" || G.phase==="paused");
   var html="";
 
-  if(G.phase==="anagram-buzz"){
+
+  if(G.phase==="round-intro"){
+    var rule=currentRules(), totalQ=r.vragen.length;
+    var uitleg, punten;
+    if(rule.type==="duel3"){
+      uitleg="Nog 3 spelers. Anagram juist = meteen naar plaats 1. Daarna duels om en om per vraag: "+
+        "1–2, 2–3, 1–2, … Alleen de twee duelspelers mogen drukken; op je telefoon zie je meteen "+
+        "of jij meespeelt of wacht. Na de laatste vraag valt plaats 3 af.";
+      punten='<span class="good">Juist: <b>alleen de laagste stijgt 1</b></span>'+
+        '<span class="bad">Fout: <b>alleen de hoogste zakt 1</b></span>'+
+        '<span>Anders: <b>geen wissel</b></span>';
+    } else if(rule.type==="duel2"){
+      uitleg="Nog 2 spelers op een ladder van 8 vakken: "+esc(G.pushA)+" op vak 4, "+esc(G.pushB)+" op vak 5. "+
+        "Anagram juist = meteen de eerste duw. Daarna duwen jullie elkaar vraag per vraag richting de rand, "+
+        "tot iemand valt. Themavragen op? Dan algemeen thema, zoals in de finale.";
+      punten='<span class="good">Juist: <b>duwt de ander 1 vak verder</b></span>'+
+        '<span class="bad">Fout: <b>zelf 1 vak terug, geen 2e kans</b></span>'+
+        '<span>Doorspelen: <b>tot iemand valt</b></span>';
+    } else {
+      uitleg="Nog "+G.order.length+" spelers. Anagram juist = 1 plaats vooruit. Daarna "+totalQ+" "+
+        plural(totalQ,"vraag","vragen")+": iedereen mag drukken zodra de vraag voorgelezen is. "+
+        "Na de laatste vraag valt wie laatste staat af.";
+      punten='<span class="good">Juist: <b>+'+rule.up+" "+plural(rule.up,"plaats","plaatsen")+'</b></span>'+
+        '<span class="bad">Fout: <b>'+(rule.down===0?"blijft staan":"−"+rule.down+" "+plural(rule.down,"plaats","plaatsen"))+'</b></span>'+
+        '<span>Anagram juist: <b>+1 plaats</b></span>';
+    }
+    html='<p class="kicker">Ronde '+(G.round+1)+' van '+G.quiz.rondes.length+' · '+esc(roundTitle(rule))+'</p>'+
+      '<p class="big-name">'+esc(roundTitle(rule))+'</p>'+
+      '<p class="move-note" style="max-width:820px">'+uitleg+'</p>'+
+      '<div class="intro-points">'+punten+'</div>'+
+      '<p class="hint">Drukken kan pas na het voorlezen. Wie drukt, heeft 5 seconden om te antwoorden.</p>'+
+      '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="nextBtn">Toon het anagram</button></div>';
+    stage.innerHTML=html;
+    $("nextBtn").addEventListener("click",adminAdvance);
+    $("nextBtn").focus();
+  }
+  else if(G.phase==="paused"){
+    html='<p class="kicker">Spel gepauzeerd</p>'+
+      '<p class="question">Even pauze — we spelen zo verder met ronde '+(G.round+1)+'.</p>'+
+      '<p class="move-note">Nog in het spel: <strong>'+esc(G.order.join(", "))+'</strong>.'+
+      (G.eliminated.length?'<br>Al afgevallen (blijft afgevallen): '+esc(G.eliminated.join(", "))+".":"")+
+      (hostRoomOpen?'<br>Opnieuw verbinden kan met spelcode <strong>'+esc(hostCode)+'</strong> of door de QR-code te scannen.':"")+'</p>'+
+      (hostRoomOpen
+        ? '<div class="qr-box" style="margin-top:14px"><div class="qr-frame" id="pauseQr"></div>'+
+          '<p style="margin-left:auto;margin-right:auto">Scan om opnieuw te verbinden<br /><span class="qr-url">sdelr85.github.io/switch-quiz</span></p></div>'
+        : "")+
+      '<div class="btnrow" style="justify-content:center">'+
+      '<button type="button" class="btn primary big" id="resumeBtn">Hervat het spel</button>'+
+      '<button type="button" class="btn big" id="saveBtn">Bewaar spel (download)</button></div>'+
+      '<p class="hint">Stop je voor vandaag? Download het bewaarbestand en laad het later opnieuw in op de startpagina. '+
+      'Het bestand bevat de vragen: deel het niet met de spelers.</p>';
+    stage.innerHTML=html;
+    if(hostRoomOpen) drawQrInto($("pauseQr"), joinUrlWithCode());
+    $("resumeBtn").addEventListener("click",resumeGame);
+    $("saveBtn").addEventListener("click",downloadSave);
+    $("resumeBtn").focus();
+  }
+  else if(G.phase==="push-exhausted"){
+    html='<p class="kicker">Duwduel · alle vragen gebruikt</p>'+
+      '<p class="question">Alle vragen zijn gesteld en niemand is gevallen.</p>'+
+      '<p class="move-note">Een gestelde vraag komt nooit terug, dus beslist de beheerder hier wie de finale speelt: '+
+      esc(G.pushA)+' staat op vak '+pushPositions().a+', '+esc(G.pushB)+' op vak '+pushPositions().b+'.</p>'+
+      '<div class="btnrow" style="justify-content:center">'+
+      '<button type="button" class="btn primary big" id="winABtn">'+esc(G.pushA)+' speelt de finale</button>'+
+      '<button type="button" class="btn primary big" id="winBBtn">'+esc(G.pushB)+' speelt de finale</button></div>';
+    stage.innerHTML=html;
+    $("winABtn").addEventListener("click",function(){ pushExhaustedWinner(G.pushA); });
+    $("winBBtn").addEventListener("click",function(){ pushExhaustedWinner(G.pushB); });
+  }
+  else if(G.phase==="anagram-buzz"){
     html=questionCounterHTML()+
       '<p class="kicker">Anagram — raad het thema van deze ronde</p>'+
       '<div class="tiles">'+r.anagram.split("").map(function(c){
@@ -1833,9 +2240,11 @@ function renderGame(animateStandings){
       '<p class="kicker">'+esc(G.buzzer)+' drukt!</p>'+
       '<div class="tiles">'+r.anagram.split("").map(function(c){
         return '<span class="tile">'+esc(c)+'</span>'; }).join("")+'</div>'+
-      '<p class="hint">'+esc(G.buzzer)+', zeg het themawoord hardop. De beheerder kent het antwoord niet en tikt daarna op “Antwoord tonen”.</p>'+
+      answerTimerHTML()+
+      '<p class="hint">'+esc(G.buzzer)+', zeg het themawoord hardop binnen 5 seconden. De beheerder kent het antwoord niet en tikt daarna op “Antwoord tonen”.</p>'+
       '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="revealBtn">Antwoord tonen op tv</button></div>';
     stage.innerHTML=html;
+    updateAnswerTimerUI();
     $("revealBtn").addEventListener("click",revealCurrent);
   }
   else if(G.phase==="anagram-revealed"){
@@ -1861,10 +2270,15 @@ function renderGame(animateStandings){
     html=questionCounterHTML()+
       (G.duelLabel?'<p class="kicker">'+esc(G.duelLabel)+': '+esc(G.duelPair[0])+' tegen '+esc(G.duelPair[1])+'</p>':"")+
       '<p class="question">'+esc(currentQuestion().vraag)+'</p>'+progressDots()+
+      (G.reading
+        ? '<div><span class="reading-note"><span class="pulse-dot"></span>Luister… de vraag wordt voorgelezen. Drukken kan pas daarna.</span></div>'
+        : "")+
       '<p class="hint">'+(G.phoneHint?esc(G.phoneHint):
-        (isPushDuel() ? esc(G.pushA)+" en "+esc(G.pushB)+", wie het antwoord weet drukt als eerste op zijn eigen knop! Juist duwt de ander een vak verder, fout duwt jezelf terug — geen tweede kans."
-        : G.duelPair ? esc(G.duelPair[0])+" en "+esc(G.duelPair[1])+", wie het antwoord weet drukt als eerste op zijn eigen knop!"
-                    : "Wie het antwoord weet, drukt als eerste op zijn eigen knop!"))+'</p>'+
+        (G.duelPair
+          ? "<strong>Alleen "+esc(G.duelPair[0])+" en "+esc(G.duelPair[1])+" spelen dit duel</strong> en mogen drukken"+
+            (G.order.length>2?"; de derde speler wacht op de volgende vraag.":".")+
+            (isPushDuel()?" Juist duwt de ander een vak verder, fout duwt jezelf terug — geen tweede kans.":"")
+          : "Wie het antwoord weet, drukt als eerste op zijn eigen knop!"))+'</p>'+
       '<div class="btnrow" style="justify-content:center"><button type="button" class="btn ghost" id="skipBtn">Niemand weet het — toon het antwoord</button></div>';
     stage.innerHTML=html;
     $("skipBtn").addEventListener("click",skipCurrent);
@@ -1873,9 +2287,11 @@ function renderGame(animateStandings){
     html=questionCounterHTML()+
       '<p class="kicker">'+esc(G.buzzer)+' drukt!</p>'+
       '<p class="question">'+esc(currentQuestion().vraag)+'</p>'+
-      '<p class="hint">'+esc(G.buzzer)+', zeg je antwoord hardop. De beheerder kent het antwoord niet en tikt daarna op “Antwoord tonen”.</p>'+
+      answerTimerHTML()+
+      '<p class="hint">'+esc(G.buzzer)+', zeg je antwoord hardop binnen 5 seconden. De beheerder kent het antwoord niet en tikt daarna op “Antwoord tonen”.</p>'+
       '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="revealBtn">Antwoord tonen op tv</button></div>';
     stage.innerHTML=html;
+    updateAnswerTimerUI();
     $("revealBtn").addEventListener("click",revealCurrent);
   }
   else if(G.phase==="revealed"){
@@ -1910,9 +2326,11 @@ function renderGame(animateStandings){
         '<p class="question">'+esc(out)+' valt van de ladder!</p>'+
         '<p class="move-note">'+esc(G.order[0])+' blijft staan en speelt de finale. '+
         'Goed gespeeld, '+esc(out)+'! Je kijkt verder mee en kan scheidsrechter worden in de finale.</p>'+
-        '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="nextBtn">Naar de winnaar</button></div>';
+        '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="nextBtn">Naar de winnaar</button>'+
+        '<button type="button" class="btn big" id="pauseSaveBtn">Bewaar &amp; pauzeer</button></div>';
       stage.innerHTML=html;
       $("nextBtn").addEventListener("click",nextRoundOrWinner);
+      $("pauseSaveBtn").addEventListener("click",function(){ pauseGame(); downloadSave(); });
       $("nextBtn").focus();
       broadcastState();
       return;
@@ -1922,9 +2340,12 @@ function renderGame(animateStandings){
       '<p class="move-note">Goed gespeeld, '+esc(out)+'! Je kijkt verder mee'+
         (G.order.length===1?' en kan scheidsrechter worden in de finale.':'.')+'</p>'+
       '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="nextBtn">'+
-      (G.order.length===1 ? "Naar de winnaar" : "Start ronde "+(G.round+2))+'</button></div>';
+      (G.order.length===1 ? "Naar de winnaar" : "Start ronde "+(G.round+2))+'</button>'+
+      '<button type="button" class="btn big" id="pauseSaveBtn">Bewaar &amp; pauzeer</button></div>'+
+      '<p class="hint">Stop je hier voor vandaag? Bewaar het spel en laad het later opnieuw in: afgevallen spelers blijven afgevallen.</p>';
     stage.innerHTML=html;
     $("nextBtn").addEventListener("click",nextRoundOrWinner);
+    $("pauseSaveBtn").addEventListener("click",function(){ pauseGame(); downloadSave(); });
     $("nextBtn").focus();
   }
   else if(G.phase==="winner"){
@@ -1954,14 +2375,16 @@ function renderGame(animateStandings){
       ? '<p class="kicker">Plaats 1 bereikt!</p>'+
         '<p class="big-name" style="color:var(--gold)">'+esc(winner)+' wint!</p>'+
         '<p class="move-note">Wat een finale, '+esc(winner)+'!</p>'
-      : '<p class="kicker">De tijd is om</p>'+
+      : '<p class="kicker">'+(G.finaleExhausted?"Alle finalevragen gesteld":"De tijd is om")+'</p>'+
         '<p class="big-name">'+esc(winner)+' strandt op plaats '+G.finalePos+'</p>'+
-        '<p class="move-note">Zo dichtbij! Probeer de finale opnieuw, of rond het spel af.</p>';
+        '<p class="move-note">'+(G.finaleExhausted
+          ? "Er zijn geen ongestelde vragen meer over — een gestelde vraag komt nooit terug. Rond het spel af, of start een nieuw spel met nieuwe vragen."
+          : "Zo dichtbij! Probeer de finale opnieuw met nieuwe, nog niet gestelde vragen, of rond het spel af.")+'</p>';
     html+='<div class="btnrow" style="justify-content:center">'+
-      (G.finaleWon?'':'<button type="button" class="btn primary big" id="retryBtn">Probeer de finale opnieuw</button>')+
+      (G.finaleWon||G.finaleExhausted?'':'<button type="button" class="btn primary big" id="retryBtn">Probeer de finale opnieuw</button>')+
       '<button type="button" class="btn big" id="againBtn">Nieuw spel instellen</button></div>';
     stage.innerHTML=html;
-    if(!G.finaleWon) $("retryBtn").addEventListener("click",startFinale);
+    if(!G.finaleWon && !G.finaleExhausted) $("retryBtn").addEventListener("click",startFinale);
     $("againBtn").addEventListener("click",stopGame);
   }
   broadcastState();
@@ -1973,7 +2396,9 @@ function onBuzz(name){
   if(!canBuzz(name)) return;
   G.buzzer=name; G.phoneHint=""; sndBuzz();
   G.phase = G.phase==="anagram-buzz" ? "anagram-answer" : "answer";
+  startAnswerTimer();
   renderGame(false);
+  updateAnswerTimerUI();
 }
 function setupDuelForQuestion(){
   var rule=currentRules();
@@ -1999,29 +2424,35 @@ function setupDuelForQuestion(){
 }
 function startQuestions(){
   G.qIndex=0; G.tried={}; G.buzzer=null; G.phoneHint="";
-  setupDuelForQuestion();
-  G.phase="buzz";
-  renderGame(false);
+  enterBuzz();
 }
 function nextRoundOrWinner(){
   G.tried={}; G.buzzer=null; G.phoneHint=""; G.duelPair=null; G.duelLabel="";
   if(G.order.length===1){
     G.phase="winner";
     G.refereeName=proposeReferee();
+    renderGame(false);
+    speakPresenter(G.order[0]+" wint de quiz en speelt de finale: in "+config.finaleSeconds+
+      " seconden van plaats vijf naar plaats één. Elk juist antwoord is één plaats vooruit, "+
+      "fout of pas is meteen terug naar plaats vijf.");
+    return;
   } else {
-    G.round++; G.qIndex=0; G.phase="anagram-buzz";
+    G.round++; G.qIndex=0; G.phase="round-intro";
     if(currentRules().type==="duel2") setupPushDuel();
   }
   renderGame(false);
+  if(G.phase==="round-intro") announceRoundIntro();
 }
 function revealCurrent(){
   if(G.phase==="answer") G.phase="revealed";
   else if(G.phase==="anagram-answer") G.phase="anagram-revealed";
   else return;
+  clearAnswerTimer(); G.answerTimeUp=false;
   beep(740,.12,"sine");
   renderGame(false);
 }
 function skipCurrent(){
+  cancelSpeech(); clearAnswerTimer(); G.answerTimeUp=false;
   if(G.phase==="anagram-buzz"){
     revealTheme({text:isPushDuel()
       ? "Niemand vond het thema, dus geen eerste duw: "+G.pushA+" en "+G.pushB+" starten op vak 4 en 5."
@@ -2032,11 +2463,16 @@ function skipCurrent(){
 }
 function adminAdvance(){
   if(!G) return;
-  if(G.phase==="anagram-result") startQuestions();
+  if(G.phase==="paused") resumeGame();
+  else if(G.phase==="round-intro"){
+    G.phase="anagram-buzz"; renderGame(false);
+    speakPresenter("Raad het thema van deze ronde.");
+  }
+  else if(G.phase==="anagram-result") startQuestions();
   else if(G.phase==="result") advanceAfterResult();
   else if(G.phase==="round-end") nextRoundOrWinner();
   else if(G.phase==="winner") startFinale();
-  else if(G.phase==="finale-end" && !G.finaleWon) startFinale();
+  else if(G.phase==="finale-end" && !G.finaleWon && !G.finaleExhausted) startFinale();
 }
 function moveText(name, from, to, good){
   if(from===to) return good
@@ -2045,6 +2481,7 @@ function moveText(name, from, to, good){
   return name+" schuift van plaats "+(from+1)+" naar plaats "+(to+1)+".";
 }
 function judgeCurrent(good){
+  clearAnswerTimer(); G.answerTimeUp=false;
   var rule=currentRules(), who=G.buzzer;
   if(G.phase==="anagram-revealed"){
     if(good){
@@ -2113,6 +2550,7 @@ function judgeCurrent(good){
       correct:q.antwoord, text:text2,
       nextLabel:nextLabel(), advance:true};
     G.phase="result"; renderGame(true); flashStage(good?"good":"bad");
+    speakPresenter(G.lastMove.title+" Het juiste antwoord was: "+q.antwoord+".");
     if(G.pushFallen) confettiBurst(false);
     return;
   }
@@ -2137,6 +2575,7 @@ function judgeCurrent(good){
       correct:q.antwoord, text:text,
       nextLabel:nextLabel(), advance:true};
     G.phase="result"; renderGame(true); flashStage(good?"good":"bad");
+    speakPresenter(G.lastMove.title+" Het juiste antwoord was: "+q.antwoord+".");
     return;
   }
   if(good){
@@ -2152,10 +2591,13 @@ function judgeCurrent(good){
       nextLabel:nextLabel(), advance:true};
   }
   G.phase="result"; renderGame(true); flashStage(good?"good":"bad");
+  speakPresenter(G.lastMove.title+" Het juiste antwoord was: "+q.antwoord+".");
 }
 function revealTheme(move){
+  clearAnswerTimer(); G.answerTimeUp=false;
   G.lastMove=move; G.tried={}; G.buzzer=null; G.phase="anagram-result";
   renderGame(true);
+  speakPresenter("Het thema is "+currentRound().thema+".");
 }
 function skipQuestion(){
   var q=currentQuestion(), rule=currentRules();
@@ -2171,6 +2613,7 @@ function skipQuestion(){
     text:skipText,
     nextLabel:nextLabel(), advance:true};
   G.phase="result"; renderGame(false);
+  speakPresenter("Niemand wist het. Het juiste antwoord was: "+q.antwoord+".");
 }
 function nextLabel(){
   if(isPushDuel()){
@@ -2191,13 +2634,12 @@ function advanceAfterResult(){
       G.phase="round-end";
       renderGame(true);
       sndFanfare();
+      speakPresenter(fallen+" valt van de ladder. "+G.order[0]+" blijft staan en speelt de finale.");
     } else {
       /* Doorspelen tot iemand valt: geen vragenlimiet. currentQuestion()
          vult aan uit de finalevragen als de rondevragen op zijn. */
       G.qIndex++;
-      setupDuelForQuestion();
-      G.phase="buzz";
-      renderGame(false);
+      enterBuzz();
     }
     return;
   }
@@ -2209,11 +2651,10 @@ function advanceAfterResult(){
     G.phase="round-end";
     renderGame(true);
     sndFanfare();
+    speakPresenter(out+" staat laatste en valt af. Goed gespeeld, "+out+"!");
   } else {
     G.qIndex++;
-    setupDuelForQuestion();
-    G.phase="buzz";
-    renderGame(false);
+    enterBuzz();
   }
 }
 function setStageHint(text){
@@ -2240,35 +2681,237 @@ function proposeReferee(){
 }
 
 
+
+/* ---------- pauzeren, bewaren en later hervatten ----------
+   Pauzeren kan altijd (ook na een ronde): het tv-scherm toont de spelcode
+   en QR-code om opnieuw te verbinden. Wie het tabblad wil sluiten,
+   downloadt het bewaarbestand en laadt het later opnieuw in; iedereen
+   verbindt dan opnieuw met zijn naam in een nieuwe spelkamer. Wie al
+   afgevallen was, staat in de afgevallen-lijst en kan niet meer drukken. */
+function pauseGame(){
+  if(!G || G.phase==="paused") return;
+  G.resumePhase=G.phase;
+  cancelSpeech(); clearAnswerTimer();
+  if(G.phase==="finale" && !G.finalePaused)
+    G.finaleLeft=Math.max(0,G.finaleEndAt-Date.now());
+  G.phase="paused";
+  renderGame(false);
+}
+function resumeGame(){
+  if(!G || G.phase!=="paused") return;
+  resumePending=false;
+  $("setupWrap").classList.add("hidden");
+  $("joinWrap").classList.add("hidden");
+  $("game").style.display="flex";
+  document.body.classList.add("game-active");
+  window.scrollTo(0,0);
+  G.phase=G.resumePhase||"round-intro";
+  G.resumePhase="";
+  if(G.phase==="buzz"){ enterBuzz(); return; }
+  if(G.phase==="answer" || G.phase==="anagram-answer"){
+    startAnswerTimer();
+    renderGame(false); updateAnswerTimerUI();
+    return;
+  }
+  if(G.phase==="finale"){
+    if(!G.finalePaused) G.finaleEndAt=Date.now()+Math.max(0,G.finaleLeft);
+    if(G.finaleTimer) clearInterval(G.finaleTimer);
+    G.finaleTimer=setInterval(tickFinale,100);
+  }
+  renderGame(false);
+}
+function pushExhaustedWinner(name){
+  var loser=name===G.pushA?G.pushB:G.pushA;
+  G.order=[name];
+  if(G.eliminated.indexOf(loser)<0) G.eliminated.push(loser);
+  G.duelPair=null; G.duelLabel=""; G.buzzer=null;
+  G.phase="winner";
+  G.refereeName=proposeReferee();
+  renderGame(true);
+  sndFanfare(); confettiBurst(false);
+  speakPresenter(name+" speelt de finale.");
+}
+function downloadSave(){
+  if(!G) return;
+  var save={
+    app:"switch-quiz-save", version:1, savedAt:new Date().toISOString(),
+    config:{players:config.players, names:config.names.slice(0,config.players),
+      qPerRound:config.qPerRound, finaleSeconds:config.finaleSeconds,
+      ageFrom:config.ageFrom, ageTo:config.ageTo},
+    quiz:G.quiz,
+    hostAdminName:hostAdminName,
+    game:{
+      order:G.order, eliminated:G.eliminated, round:G.round, qIndex:G.qIndex,
+      phase:G.phase==="paused"?(G.resumePhase||"round-intro"):G.phase,
+      tried:G.tried, buzzer:G.buzzer, duelPair:G.duelPair, duelLabel:G.duelLabel,
+      pushA:G.pushA, pushB:G.pushB, pushOffset:G.pushOffset, pushFallen:G.pushFallen,
+      pushQueue:G.pushQueue, pushFinaleDeck:G.pushFinaleDeck,
+      pushRoundCount:G.pushRoundCount, pushUsedFinale:G.pushUsedFinale,
+      usedQuestions:G.usedQuestions, questionSerial:G.questionSerial,
+      phoneHint:"", lastMove:G.lastMove,
+      finalePos:G.finalePos, finaleQuestions:G.finaleQuestions,
+      finaleIndex:G.finaleIndex, finaleSerial:G.finaleSerial,
+      finaleLeft:G.phase==="finale"&&!G.finalePaused
+        ? Math.max(0,G.finaleEndAt-Date.now()) : G.finaleLeft,
+      finalePaused:G.finalePaused, finaleWon:G.finaleWon,
+      finaleMessage:G.finaleMessage, refereeName:G.refereeName
+    }
+  };
+  var blob=new Blob([JSON.stringify(save)],{type:"application/json"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url;
+  a.download="switch-quiz-bewaard-ronde-"+(G.round+1)+".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); },2000);
+}
+function loadSaveData(data){
+  var box=$("saveFeedback");
+  function fail(msg){
+    box.className="feedback show err";
+    box.innerHTML="<strong>Bewaarbestand niet geladen:</strong> "+esc(msg);
+  }
+  if(!data || data.app!=="switch-quiz-save" || !data.quiz || !data.game ||
+     !Array.isArray(data.game.order) || !data.game.order.length ||
+     !Array.isArray(data.quiz.rondes) || !data.quiz.rondes.length){
+    fail("dit is geen bewaarbestand van Switch Quiz. Kies het bestand dat je bij het pauzeren gedownload hebt.");
+    return;
+  }
+  var cfg=data.config||{}, gm=data.game;
+  config.players=Math.max(MIN_PLAYERS,Math.min(MAX_PLAYERS,
+    parseInt(cfg.players,10)||(gm.order.length+(gm.eliminated||[]).length)));
+  for(var i=0;i<MAX_PLAYERS;i++)
+    config.names[i]=(cfg.names&&cfg.names[i])||"";
+  config.qPerRound=parseInt(cfg.qPerRound,10)||10;
+  config.finaleSeconds=parseInt(cfg.finaleSeconds,10)||60;
+  config.ageFrom=parseInt(cfg.ageFrom,10)||12;
+  config.ageTo=parseInt(cfg.ageTo,10)||70;
+  $("qPerRound").value=String(config.qPerRound);
+  $("finaleSeconds").value=String(config.finaleSeconds);
+  $("ageFrom").value=config.ageFrom;
+  $("ageTo").value=config.ageTo;
+  loadedQuiz=data.quiz; rawQuiz=null; quizSource="bewaard spel";
+  hostAdminName=data.hostAdminName||"";
+  G={
+    quiz:data.quiz, rules:rulesFor(config.players),
+    order:gm.order.slice(), eliminated:(gm.eliminated||[]).slice(),
+    round:Math.max(0,Math.min(data.quiz.rondes.length-1,gm.round||0)),
+    qIndex:gm.qIndex||0,
+    phase:"paused", resumePhase:gm.phase||"round-intro",
+    usedQuestions:gm.usedQuestions||{}, questionSerial:gm.questionSerial||0,
+    reading:false, readDoneSerial:0, answerDeadline:0, answerTimeUp:false,
+    tried:gm.tried||{}, buzzer:gm.buzzer||null,
+    duelPair:gm.duelPair||null, duelLabel:gm.duelLabel||"",
+    pushA:gm.pushA||null, pushB:gm.pushB||null, pushOffset:gm.pushOffset||0,
+    pushFallen:gm.pushFallen||null, pushQueue:gm.pushQueue||[],
+    pushFinaleDeck:gm.pushFinaleDeck||[], pushRoundCount:gm.pushRoundCount||0,
+    pushUsedFinale:gm.pushUsedFinale||{},
+    phoneHint:"", manualJudge:false, lastMove:gm.lastMove||null,
+    finalePos:gm.finalePos||5, finaleQuestions:gm.finaleQuestions||[],
+    finaleIndex:gm.finaleIndex||0, finaleSerial:gm.finaleSerial||0,
+    finaleEndAt:0, finaleLeft:gm.finaleLeft||config.finaleSeconds*1000,
+    finaleTimer:null, finalePaused:!!gm.finalePaused, finaleWon:!!gm.finaleWon,
+    finaleMessage:gm.finaleMessage||"", finaleLastSec:-1,
+    refereeName:gm.refereeName||"", refereeOffline:false, refereeSentSerial:0
+  };
+  resumePending=true;
+  $("game").style.display="none";
+  document.body.classList.remove("game-active");
+  $("joinWrap").classList.add("hidden");
+  $("setupWrap").classList.remove("hidden");
+  renderNames(); renderRules(); refreshPrompt();
+  box.className="feedback show ok";
+  box.innerHTML="<strong>Bewaard spel geladen:</strong> ronde "+(G.round+1)+" van "+
+    G.quiz.rondes.length+", nog "+G.order.length+" spelers in het spel"+
+    (G.eliminated.length?" — "+esc(G.eliminated.join(", "))+" was al afgevallen en blijft afgevallen":"")+
+    ". Maak een spelkamer, laat iedereen opnieuw verbinden en zijn naam kiezen, en klik onderaan op “Hervat het spel”.";
+  updateLobbyUI(); updateStartBar(); broadcastState();
+  window.scrollTo(0,0);
+}
+function readSaveFile(file){
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{ loadSaveData(JSON.parse(String(reader.result||""))); }
+    catch(e){
+      var box=$("saveFeedback");
+      box.className="feedback show err";
+      box.innerHTML="<strong>Bewaarbestand niet geladen:</strong> het bestand kon niet gelezen worden. Kies het JSON-bestand dat je bij het pauzeren gedownload hebt.";
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- QR-code naar de gedeployde pagina ----------
+   De QR brengt deelnemers naar sdelr85.github.io/switch-quiz; zodra er een
+   spelkamer open is, zit de spelcode in de link en verbindt de telefoon
+   meteen met de juiste kamer. */
+var JOIN_URL="https://sdelr85.github.io/switch-quiz/";
+var lastJoinQrText="";
+function joinUrlWithCode(){
+  return hostCode ? JOIN_URL+"?code="+encodeURIComponent(hostCode) : JOIN_URL;
+}
+function drawQrInto(el,text){
+  if(!el) return;
+  if(typeof qrcode!=="function"){
+    el.innerHTML='<div style="color:#0a1a44;font-weight:700;padding:14px;line-height:1.4">sdelr85.github.io/switch-quiz</div>';
+    return;
+  }
+  try{
+    var qr=qrcode(0,"M");
+    qr.addData(text); qr.make();
+    var n=qr.getModuleCount(), size=320, cell=size/n;
+    var canvas=document.createElement("canvas");
+    canvas.width=size; canvas.height=size;
+    canvas.setAttribute("role","img");
+    canvas.setAttribute("aria-label","QR-code naar sdelr85.github.io/switch-quiz");
+    var ctx=canvas.getContext("2d");
+    ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,size,size);
+    ctx.fillStyle="#0a1a44";
+    for(var r=0;r<n;r++) for(var c=0;c<n;c++)
+      if(qr.isDark(r,c)) ctx.fillRect(Math.floor(c*cell),Math.floor(r*cell),
+        Math.ceil(cell),Math.ceil(cell));
+    el.innerHTML=""; el.appendChild(canvas);
+  }catch(e){
+    el.innerHTML='<div style="color:#0a1a44;font-weight:700;padding:14px;line-height:1.4">sdelr85.github.io/switch-quiz</div>';
+  }
+}
+function updateJoinQr(){
+  var text=joinUrlWithCode();
+  if(text===lastJoinQrText) return;
+  lastJoinQrText=text;
+  drawQrInto($("joinQr"),text);
+  var label=$("joinQrText");
+  if(label) label.innerHTML=hostCode
+    ? 'Scan om mee te spelen — spelcode <strong>'+esc(hostCode)+'</strong> zit al in de link<br /><span class="qr-url">sdelr85.github.io/switch-quiz</span>'
+    : 'Scan met je telefoon om mee te spelen<br /><span class="qr-url">sdelr85.github.io/switch-quiz</span>';
+}
+
 /* ---------- finale ---------- */
 function buildFinalePool(){
-  /* Finalevoorraad: eerst de finalevragen (mix van de rondethema's), aangevuld
-     met alle rondevragen. Vragen die in het duwduel al uit de finalevoorraad
-     kwamen, worden overgeslagen zodat ze niet meteen terugkomen. Raakt de
-     voorraad op, dan wordt alles opnieuw geschud hergebruikt — de vragen
-     raken dus nooit op voor de timer afloopt. */
-  var seen={}, pool=[], skipped=[];
+  /* Finalevoorraad: alleen vragen die nog nooit gesteld zijn — de
+     finalevragen (mix van de rondethema's) die in het duwduel niet gebruikt
+     zijn, plus eventuele rondevragen die nooit aan bod kwamen. Een gestelde
+     vraag komt nooit terug, ook niet bij een nieuwe finalepoging. */
+  var seen={}, pool=[];
   function addToPool(q){
-    var k=normalize(q.vraag);
-    if(seen[k]) return;
-    seen[k]=true;
-    if(G.pushUsedFinale && G.pushUsedFinale[k]) skipped.push(q);
-    else pool.push(q);
+    var k=qKey(q);
+    if(seen[k] || isUsed(q)) return;
+    seen[k]=true; pool.push(q);
   }
   shuffle(G.quiz.finale).forEach(addToPool);
   var roundQs=[];
   G.quiz.rondes.forEach(function(r){ roundQs=roundQs.concat(r.vragen); });
   shuffle(roundQs).forEach(addToPool);
-  if(pool.length<20) pool=pool.concat(skipped);
   return pool;
 }
 function startFinale(){
   var sel=$("refereeSelect");
   if(sel) G.refereeName=sel.value;
   G.phase="finale";
-  G.finalePos=5; G.finaleWon=false;
+  G.finalePos=5; G.finaleWon=false; G.finaleExhausted=false;
   G.finaleQuestions=buildFinalePool();
   G.finaleIndex=0; G.finaleSerial++; G.refereeSentSerial=0;
+  if(G.finaleQuestions.length) markUsed(G.finaleQuestions[0]);
   G.finaleMessage=""; G.finaleLastSec=-1;
   G.finaleLeft=config.finaleSeconds*1000;
   G.finaleEndAt=Date.now()+G.finaleLeft;
@@ -2276,6 +2919,7 @@ function startFinale(){
   G.finalePaused=G.refereeOffline;
   if(G.finaleTimer) clearInterval(G.finaleTimer);
   G.finaleTimer=setInterval(tickFinale,100);
+  if(!G.finaleQuestions.length){ G.finaleExhausted=true; endFinale(false); return; }
   renderGame(false);
   if(!G.refereeName) focusAnswer();
 }
@@ -2302,20 +2946,12 @@ function updateTimerUI(){
   }
 }
 function finaleQuestion(){
-  if(G.finaleIndex>=G.finaleQuestions.length){
-    var last=G.finaleQuestions[G.finaleQuestions.length-1];
-    G.finaleQuestions=shuffle(G.finaleQuestions);
-    if(G.finaleQuestions.length>1 && G.finaleQuestions[0]===last){
-      var t=G.finaleQuestions[0];
-      G.finaleQuestions[0]=G.finaleQuestions[1];
-      G.finaleQuestions[1]=t;
-    }
-    G.finaleIndex=0;
-  }
+  if(G.finaleIndex>=G.finaleQuestions.length) return null;
   return G.finaleQuestions[G.finaleIndex];
 }
 function renderFinaleStage(){
   var q=finaleQuestion(), winner=G.order[0];
+  if(!q){ G.finaleExhausted=true; endFinale(false); return; }
   var slots="";
   [5,4,3,2,1].forEach(function(pos){
     slots+='<div class="slot'+(pos===1?" goal":"")+(G.finalePos===pos?" here":"")+'">'+
@@ -2371,13 +3007,13 @@ function resumeFinale(name){
   if(!G.refereeName && !G.finalePaused) focusAnswer();
 }
 function judgeFinale(given, manual){
-  var q=finaleQuestion();
+  var q=finaleQuestion(); if(!q) return;
   var verdict=checkAnswer(given,q.antwoord,q.alternatieven);
   if(verdict==="close" && !manual){ manualJudgeFinale(given); return; }
   finaleStep(verdict==="exact", verdict==="exact"?"Juist!":"Fout.");
 }
 function manualJudgeFinale(given){
-  var q=finaleQuestion();
+  var q=finaleQuestion(); if(!q) return;
   G.finalePaused=true; G.manualJudge=true;
   G.finaleLeft=Math.max(0,G.finaleEndAt-Date.now());
   $("stage").innerHTML=
@@ -2406,6 +3042,10 @@ function finaleStep(good, message){
     G.finalePos=5; sndBad();
   }
   G.finaleIndex++; G.finaleSerial++;
+  if(G.finaleIndex>=G.finaleQuestions.length){
+    G.finaleExhausted=true; endFinale(false); return;
+  }
+  markUsed(G.finaleQuestions[G.finaleIndex]);
   G.finaleMessage=message+" "+G.order[0]+" staat op plaats "+G.finalePos+".";
   renderFinaleStage();
   flashStage(good?"good":"bad");
@@ -2415,8 +3055,12 @@ function endFinale(won){
   if(G.finaleTimer) clearInterval(G.finaleTimer);
   G.finaleWon=won; G.phase="finale-end"; G.finalePaused=false;
   renderGame(false);
-  if(won){ confettiBurst(true); sndFanfare(); }
-  else sndBad();
+  if(won){ confettiBurst(true); sndFanfare();
+    speakPresenter("Plaats één bereikt! "+G.order[0]+" wint de finale!"); }
+  else { sndBad();
+    speakPresenter(G.finaleExhausted
+      ? "Alle finalevragen zijn gesteld. "+G.order[0]+" strandt op plaats "+G.finalePos+"."
+      : "De tijd is om. "+G.order[0]+" strandt op plaats "+G.finalePos+"."); }
 }
 
 /* ================= multiplayer (MQTT) =================
@@ -2554,10 +3198,13 @@ function publicState(){
     pushThemeTotal:isPushDuel()?G.pushRoundCount:0,
     pushGeneralTheme:isPushGeneralQuestion(),
     pushA:G.pushA||"", pushB:G.pushB||"", pushFallen:G.pushFallen||"",
-    theme:(G.phase.indexOf("anagram")===0 && G.phase!=="anagram-result") ? "" : currentRound().thema,
+    theme:((G.phase.indexOf("anagram")===0 && G.phase!=="anagram-result") ||
+      G.phase==="round-intro") ? "" : currentRound().thema,
     anagram:G.phase.indexOf("anagram")===0 ? currentRound().anagram : "",
     question:["buzz","answer","revealed"].indexOf(G.phase)>=0 ? currentQuestion().vraag : "",
     buzzer:G.buzzer, tried:Object.keys(G.tried),
+    reading:!!G.reading, answerDeadline:G.answerDeadline||0,
+    answerTimeUp:!!G.answerTimeUp, roundTitle:roundTitle(rule),
     duelPair:G.duelPair, duelLabel:G.duelLabel,
     ruleText:ruleText(rule), ruleShort:ruleShort(rule), fase:rule.fase||0, laatste3:!!rule.laatste3,
     hint:G.phoneHint||"", manualJudge:!!G.manualJudge,
@@ -2566,8 +3213,9 @@ function publicState(){
     nextLabel:G.phase==="result" && G.lastMove ? G.lastMove.nextLabel : "",
     finalePos:G.finalePos, finaleSecondsLeft:Math.ceil(Math.max(0,G.finaleLeft)/1000),
     finaleSerial:G.finaleSerial,
-    finaleQuestion:G.phase==="finale" ? finaleQuestion().vraag : "",
+    finaleQuestion:(G.phase==="finale" && finaleQuestion()) ? finaleQuestion().vraag : "",
     finaleMessage:G.finaleMessage||"", finaleWon:G.finaleWon, finalePaused:G.finalePaused,
+    finaleExhausted:!!G.finaleExhausted,
     winner:G.order[0], finaleSeconds:config.finaleSeconds
   };
 }
@@ -2596,7 +3244,7 @@ function sendRefereeUpdate(){
   if(G.refereeSentSerial===G.finaleSerial) return;
   var peerId=hostClaims[G.refereeName];
   if(!peerId || !hostConns[peerId]) return;
-  var q=finaleQuestion();
+  var q=finaleQuestion(); if(!q) return;
   G.refereeSentSerial=G.finaleSerial;
   sendTo(hostConns[peerId].conn,{type:"referee-answer", serial:G.finaleSerial,
     question:q.vraag, answer:q.antwoord});
@@ -2620,6 +3268,7 @@ function scheduleRosterChanged(){
   rosterTimer=setTimeout(onRosterChanged,400);
 }
 function updateLobbyUI(){
+  updateJoinQr();
   var codeEl=$("roomCode"); if(!codeEl) return;
   codeEl.textContent=hostRoomOpen?hostCode:"······";
   $("roomDot").className="status-dot"+(hostRoomOpen&&hostConnected?" on":"");
@@ -2643,8 +3292,10 @@ function updateLobbyUI(){
   }
   $("lobbyRoster").innerHTML=roster.map(function(name){
     var isClaimed=!!hostClaims[name];
+    var isOut=!!(G && G.eliminated.indexOf(name)>=0);
     return '<span class="lobby-chip'+(isClaimed?" claimed":"")+'">'+
       (isClaimed?'<span class="tick">✓</span>':"")+esc(name)+
+      (isOut?' <span style="color:var(--red)">afgevallen</span>':"")+
       (hostAdminName===name?' <span style="color:var(--gold)">beheerder</span>':"")+
       (hostRoomOpen&&!isClaimed?' <span>wacht…</span>':"")+"</span>";
   }).join("");
@@ -3101,20 +3752,90 @@ function playerSend(msg){ sendTo(playerConn,msg); }
    De beheerder krijgt daaronder vaste knoppen op vaste plaatsen:
    eerst "Antwoord tonen" (of de volgende stap), daaronder "Juist"/"Fout".
    Zijn scherm verandert dus nauwelijks; alleen welke knoppen actief zijn. */
+function ownBuzzStatusText(st){
+  var inOrder=st.order.indexOf(playerName)>=0;
+  var duelOut=(st.phase==="buzz" && st.duelPair && st.duelPair.indexOf(playerName)<0);
+  var duelIn=(st.phase==="buzz" && st.duelPair && st.duelPair.indexOf(playerName)>=0);
+  var secs=st.answerDeadline?Math.max(0,Math.ceil((st.answerDeadline-Date.now())/1000)):0;
+  if(!inOrder && st.phase!=="lobby")
+    return st.adminName===playerName
+      ? "Je bent afgevallen — je bent beheerder"
+      : "Je bent afgevallen — je kijkt mee";
+  if(st.phase==="lobby") return "Verbonden — wacht op de start";
+  if(st.phase==="paused") return "Spel gepauzeerd — even pauze";
+  if(st.phase==="round-intro")
+    return "Ronde "+(st.round+1)+" start zo — uitleg op de tv";
+  if(st.phase==="anagram-buzz") return "Raad het thema — druk als je het weet";
+  if(st.phase==="buzz"){
+    if(playerBuzzPending) return "Gedrukt…";
+    if(st.reading){
+      if(duelIn) return "Luister… jij speelt dit duel — drukken kan na de vraag";
+      if(duelOut) return "Luister… jij speelt dit duel NIET mee — wacht op de volgende vraag";
+      return "Luister… de vraag wordt voorgelezen";
+    }
+    if(duelIn) return "Jij speelt dit duel — druk als je het weet!";
+    if(duelOut) return "Je speelt dit duel niet mee — wacht op de volgende vraag";
+    return "Druk als je het antwoord weet!";
+  }
+  if(st.phase==="answer" || st.phase==="anagram-answer"){
+    if(st.buzzer===playerName)
+      return st.answerTimeUp
+        ? "TIJD OM! Zeg je antwoord — de beheerder beslist"
+        : "Jij drukte eerst — antwoord binnen "+secs+" sec";
+    return st.answerTimeUp
+      ? "Iemand anders drukte eerst — tijd om!"
+      : "Iemand anders drukte eerst — nog "+secs+" sec";
+  }
+  if(st.phase==="push-exhausted") return "Alle vragen gesteld — de beheerder beslist op de tv";
+  if(st.phase==="round-end") return "Ronde voorbij — kijk naar de tv";
+  if(st.phase==="winner")
+    return st.winner===playerName ? "Jij speelt de finale!" : "De finale start zo — kijk naar de tv";
+  if(st.phase==="finale"){
+    if(st.refereeName===playerName) return "Jij bent scheidsrechter";
+    if(st.winner===playerName) return "Finale — zeg je antwoord hardop";
+    return "Finale bezig — kijk naar de tv";
+  }
+  if(st.phase==="finale-end") return "Het spel is afgelopen";
+  return "Kijk naar de tv";
+}
 function ownBuzzHTML(st){
   var inOrder=st.order.indexOf(playerName)>=0;
   var tried=st.tried && st.tried.indexOf(playerName)>=0;
   var duelOut=(st.phase==="buzz" && st.duelPair && st.duelPair.indexOf(playerName)<0);
+  var duelIn=(st.phase==="buzz" && st.duelPair && st.duelPair.indexOf(playerName)>=0);
   var canPress=inOrder && (st.phase==="buzz"||st.phase==="anagram-buzz") &&
-    !tried && !duelOut && !st.buzzer && !playerBuzzPending && !playerDisconnected;
-  var cls, label;
-  if(st.buzzer && st.buzzer===playerName){ cls="green"; label=playerName+": jij drukte eerst"; }
-  else if(st.buzzer){ cls="red"; label=playerName+": iemand anders drukte eerst"; }
-  else if(playerBuzzPending){ cls="pending"; label=playerName+": gedrukt"; }
-  else if(canPress){ cls="ready"; label=playerName+": druk zodra je het antwoord weet"; }
-  else { cls="waiting"; label=playerName; }
+    !st.reading && !tried && !duelOut && !st.buzzer && !playerBuzzPending && !playerDisconnected;
+  var cls;
+  if(st.buzzer && st.buzzer===playerName)
+    cls=st.answerTimeUp?"time-up":"green";
+  else if(st.buzzer) cls="red";
+  else if(playerBuzzPending) cls="pending";
+  else if(duelOut) cls="duel-out";
+  else if(st.phase==="buzz" && st.reading) cls="listening"+(duelIn?" duel-in":"");
+  else if(canPress) cls="ready"+(duelIn?" duel-in":"");
+  else cls="waiting";
+  var status=ownBuzzStatusText(st);
   return '<button type="button" class="own-buzz '+cls+'" id="ownBuzzBtn"'+
-    (canPress?"":" disabled")+' aria-label="'+esc(label)+'">'+esc(playerName)+"</button>";
+    (canPress?"":" disabled")+' aria-label="'+esc(playerName+": "+status)+'">'+
+    "<span>"+esc(playerName)+'</span><span class="own-buzz-status" id="ownBuzzStatus">'+
+    esc(status)+"</span></button>";
+}
+var phoneTimerInt=null;
+function syncPhoneTimer(st){
+  var active=st && (st.phase==="answer"||st.phase==="anagram-answer") &&
+    st.answerDeadline && !st.answerTimeUp;
+  if(active && !phoneTimerInt){
+    phoneTimerInt=setInterval(function(){
+      var el=$("ownBuzzStatus");
+      if(!playerState || !el ||
+         (playerState.phase!=="answer" && playerState.phase!=="anagram-answer")){
+        clearInterval(phoneTimerInt); phoneTimerInt=null; return;
+      }
+      el.textContent=ownBuzzStatusText(playerState);
+    },200);
+  } else if(!active && phoneTimerInt){
+    clearInterval(phoneTimerInt); phoneTimerInt=null;
+  }
 }
 function judgeRowHTML(enabled){
   return '<div class="judge-row">'+
@@ -3150,9 +3871,20 @@ function phoneControlsHTML(st, meAdmin){
         '<button type="button" class="btn ghost" id="releaseAdminBtn">Beheerderrol loslaten</button>'+
         '<button type="button" class="btn ghost" id="changeNameBtn">Andere naam</button></div>';
     }
+    else if(st.phase==="round-intro"){
+      primary='<button type="button" class="btn primary primary-action" data-admin="advance">Toon het anagram</button>';
+    }
+    else if(st.phase==="paused"){
+      primary='<button type="button" class="btn primary primary-action" data-admin="advance">Hervat het spel</button>';
+    }
+    else if(st.phase==="push-exhausted"){
+      primary='<button type="button" class="btn primary primary-action" disabled>Kies de finalist op de tv</button>';
+    }
     else if(st.phase==="anagram-buzz" || st.phase==="buzz"){
-      primary='<button type="button" class="btn primary primary-action" disabled>Antwoord tonen</button>';
-      bottom='<div class="bottom-row"><button type="button" class="btn ghost" data-admin="skip">'+
+      primary='<button type="button" class="btn primary primary-action" disabled>'+
+        (st.reading?"Vraag wordt voorgelezen…":"Antwoord tonen")+'</button>';
+      bottom='<div class="bottom-row"><button type="button" class="btn ghost" data-admin="skip"'+
+        (st.reading?" disabled":"")+'>'+
         "Niemand weet het — toon het "+(st.phase==="anagram-buzz"?"thema":"antwoord")+"</button></div>";
     }
     else if(st.phase==="anagram-answer" || st.phase==="answer"){
@@ -3179,7 +3911,7 @@ function phoneControlsHTML(st, meAdmin){
       primary='<button type="button" class="btn primary primary-action" disabled>Finale bezig</button>';
     }
     else if(st.phase==="finale-end"){
-      if(st.finaleWon){
+      if(st.finaleWon || st.finaleExhausted){
         primary='<button type="button" class="btn primary primary-action" data-admin="stop">Nieuw spel instellen</button>';
       } else {
         primary='<button type="button" class="btn primary primary-action" data-admin="advance">Probeer de finale opnieuw</button>';
@@ -3254,8 +3986,10 @@ function renderPhone(){
       (playerClaimError?'<div class="phone-error">'+esc(playerClaimError)+"</div>":"")+
       '<div class="claim-list">'+roster.map(function(name){
         var taken=st.claims[name] && st.claims[name]!==playerCid;
+        var isOut=st.eliminated && st.eliminated.indexOf(name)>=0;
         return '<button type="button" class="phone-name" data-claim="'+esc(name)+'"'+
           (taken||playerPendingClaim?" disabled":"")+">"+esc(name)+
+          (isOut?' <small style="font-size:.85rem;color:var(--red)">afgevallen</small>':"")+
           (taken?' <small style="font-size:.85rem;color:var(--muted)">bezet</small>':"")+"</button>";
       }).join("")+"</div>";
     Array.prototype.forEach.call(app.querySelectorAll("[data-claim]"),function(btn){
@@ -3306,6 +4040,7 @@ function renderPhone(){
     playerName=""; refereeData=null;
     renderPhone();
   });
+  syncPhoneTimer(st);
 }
 
 /* ================= setup-events ================= */
@@ -3401,7 +4136,28 @@ $("roomBtn").addEventListener("click",function(){
 $("modeJoinBtn").addEventListener("click",showJoin);
 $("modeHostBtn").addEventListener("click",function(){ /* al op hostscherm */ });
 $("backToHostBtn").addEventListener("click",showSetup);
-$("startBtn").addEventListener("click",startGame);
+$("saveFileInput").addEventListener("change",function(){
+  if(this.files && this.files[0]) readSaveFile(this.files[0]);
+  this.value="";
+});
+$("startBtn").addEventListener("click",function(){
+  if(resumePending && G){
+    if(hostRoomOpen){
+      var unclaimed=G.order.filter(function(n){ return !hostClaims[n]; });
+      if(unclaimed.length && !hostStartingWarned){
+        hostStartingWarned=true;
+        $("startSummary").innerHTML="<strong>Nog niet iedereen is opnieuw verbonden:</strong> "+
+          esc(unclaimed.join(", "))+".<br>Laat hen de QR-code scannen of verbinden met code <strong>"+
+          esc(hostCode)+"</strong> en hun naam kiezen, of klik nogmaals op Hervat om toch verder te spelen.";
+        $("startBtn").focus();
+        return;
+      }
+    }
+    hostStartingWarned=false;
+    resumeGame();
+  } else startGame();
+});
+$("pauseBtn").addEventListener("click",pauseGame);
 $("fullscreenBtn").addEventListener("click",function(){
   if(document.fullscreenElement){
     if(document.exitFullscreen) document.exitFullscreen();
@@ -3411,10 +4167,23 @@ $("fullscreenBtn").addEventListener("click",function(){
   }
 });
 document.addEventListener("fullscreenchange",function(){
-  $("fullscreenLabel").textContent=document.fullscreenElement?"Verlaat volledig scherm":"Volled scherm";
+  $("fullscreenLabel").textContent=document.fullscreenElement?"Verlaat volledig scherm":"Volledig scherm";
 });
 $("quitBtn").addEventListener("click",stopGame);
-$("soundBtn").addEventListener("click",function(){ soundOn=!soundOn; renderSoundBtn(); });
+$("soundBtn").addEventListener("click",function(){
+  soundOn=!soundOn; renderSoundBtn();
+  if(!soundOn){
+    var wasReading=!!(G && G.reading);
+    cancelSpeech();
+    if(wasReading && G && G.phase==="buzz"){
+      G.readDoneSerial=G.questionSerial;
+      renderGame(false);
+    }
+  } else if(G && G.phase==="buzz" && !G.buzzer &&
+            G.readDoneSerial!==G.questionSerial){
+    startReadingCurrent();
+  }
+});
 
 document.addEventListener("keydown",function(e){
   if(!G) return;
@@ -3428,6 +4197,21 @@ document.addEventListener("keydown",function(e){
 
 /* ================= init ================= */
 renderNames(); renderRules(); refreshPrompt(); renderSoundBtn(); updateStartBar(); updateLobbyUI(); renderPhone();
+try{
+  if("speechSynthesis" in window){
+    speechSynthesis.getVoices();
+    speechSynthesis.onvoiceschanged=function(){ speechSynthesis.getVoices(); };
+  }
+}catch(e){}
+/* Via de QR-code binnengekomen? Dan zit de spelcode in de link en verbindt
+   de telefoon meteen met de juiste spelkamer. */
+try{
+  var joinParams=new URLSearchParams(location.search);
+  var joinCode=(joinParams.get("code")||joinParams.get("meespelen")||"")
+    .toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(joinCode.length===6){ showJoin(); connectAsPlayer(joinCode); }
+  else if(joinParams.has("meespelen")) showJoin();
+}catch(e){}
 </script>
 </body>
 </html>
