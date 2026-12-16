@@ -763,19 +763,7 @@
     animation:lastPulse .7s ease-in-out infinite alternate;
   }
   /* ---------- foto- en geluidsvragen ---------- */
-  .media-box{margin-top:22px;border:1px dashed var(--line);border-radius:16px;padding:18px}
-  .media-box h3{margin:0 0 6px;font-size:1.2rem}
-  .media-box p{margin:0 0 10px;color:var(--muted)}
-  .media-box p strong{color:var(--ink)}
-  .media-box ul{margin:0 0 14px;padding-left:20px;color:var(--muted)}
-  .media-box li{margin:4px 0}
-  .media-box code{background:#061238;border:1px solid var(--line);border-radius:6px;
-    padding:1px 7px;color:var(--teal);font-size:.92em;overflow-wrap:anywhere}
-  .cast-box{margin-top:18px;border:1px dashed var(--line);border-radius:16px;padding:18px}
-  .cast-box h3{margin:0 0 6px;font-size:1.2rem}
-  .cast-box p{margin:0 0 10px;color:var(--muted)}
-  .cast-box p strong{color:var(--ink)}
-  .cast-status{font-weight:700;color:var(--ink);min-height:1.4em}
+  .cast-status{font-weight:700;color:var(--ink);min-height:1.4em;margin:6px 0 0}
   body.tv-receiver .gamebar .btn,body.tv-receiver .gamebar .iconbtn{display:none}
   body.tv-receiver #stage{pointer-events:none}
   .q-foto{margin:clamp(8px,1.8vh,16px) auto 2px;line-height:0}
@@ -810,7 +798,6 @@
     .qr-frame canvas{width:132px;height:132px}
     .q-foto img{max-height:22vh;max-width:92vw}
     .q-foto.small img{max-height:16vh}
-    .media-box{padding:15px}
     .rejoin-bar{gap:12px;padding:10px 12px 10px 10px}
     .rejoin-bar .qr-frame canvas{width:76px;height:76px}
     .rejoin-text strong{font-size:1rem}
@@ -908,8 +895,8 @@
               <input type="number" id="ageTo" value="70" min="4" max="99" inputmode="numeric" />
             </label>
           </div>
-          <small style="display:block;color:var(--faint);margin-top:6px">Komt in de prompt terecht: de jongste moet kunnen meedoen,
-          de oudste moet ook nog uitgedaagd worden.</small>
+          <small style="display:block;color:var(--faint);margin-top:6px">Bepaalt de moeilijkheid in de prompt: alleen volwassenen
+          (jongste 18+) geeft stevige pubquizvragen; met kinderen erbij wordt het niveau over de leeftijden gespreid.</small>
         </div>
         <label class="field">Thema-suggesties <span style="color:var(--faint);font-weight:400">(optioneel)</span>
           <input type="text" id="themaWensen" placeholder="bv. films, wielrennen, geschiedenis, natuur…" />
@@ -934,13 +921,10 @@
   <section class="panel" aria-labelledby="h-vragen">
     <h2 id="h-vragen">2 · Vragen genereren</h2>
     <p class="sub">Laat Gemini, ChatGPT of een ander model de vragen maken — zonder dat iemand ze vooraf ziet.
-       De prompt hieronder past zich automatisch aan je instellingen aan. Foto- en geluidsvragen kunnen ook:
-       “Welke persoon herken je op deze foto?” of “Van welk liedje hoor je een fragment?”</p>
+       De prompt hieronder past zich automatisch aan je instellingen aan.</p>
     <label class="switch">
       <input type="checkbox" id="mediaToggle" checked />
-      <span>Foto- en geluidsvragen
-        <small>Aan: de prompt vraagt af en toe een foto (zoekterm of url) of een liedjesfragment (zoekterm of url);
-        de pagina haalt ze zelf op. Uit: alleen gewone tekstvragen, ook als de JSON toch foto's of fragmenten bevat.</small></span>
+      <span>Foto- en geluidsvragen</span>
     </label>
 
     <div class="howto">
@@ -985,26 +969,6 @@
       </div>
     </details>
 
-    <div class="media-box">
-      <h3>Foto's en geluidsfragmenten</h3>
-      <p>Die regelt de prompt hierboven vanzelf: in de JSON staat alleen een zoekterm of een url,
-         en deze pagina haalt de foto of het fragment zelf op zodra de quiz geladen is.</p>
-      <ul>
-        <li><strong>Foto via zoekterm:</strong> <code>"wikipedia": "Atomium"</code> — de pagina zoekt zelf
-            een foto van die persoon, dat monument, dier of voorwerp (Wikipedia en Wikidata) en toont ze
-            groot op de tv. Lukt de exacte titel niet, dan zoekt ze verder op het antwoord.</li>
-        <li><strong>Foto via url:</strong> <code>"foto": "https://upload.wikimedia.org/…"</code> — alleen als
-            het model de exacte url zeker weet. Laadt de url niet, dan valt de pagina terug op de zoekterm
-            en het antwoord.</li>
-        <li><strong>Liedjesfragment via zoekterm:</strong> <code>"liedje": "Stromae - Alors on danse"</code> —
-            de pagina zoekt het fragment op iTunes en speelt het af zodra de vraag voorgelezen is.
-            Drukken mag tijdens het fragment; wie drukt, stopt het.</li>
-        <li><strong>Fragment via url:</strong> <code>"geluid": "https://…/fragment.mp3"</code> — een rechtstreekse
-            https-link naar een geluidsbestand werkt ook, met dezelfde terugval op de zoekterm.</li>
-      </ul>
-      <p style="margin:0">Je hoeft zelf niets op te laden. In het overzicht hieronder zie je na het laden
-         of alle foto's en fragmenten gevonden zijn.</p>
-    </div>
 
     <div class="feedback" id="quizFeedback" aria-live="polite"></div>
     <div class="feedback" id="mediaFeedback" aria-live="polite"></div>
@@ -1059,30 +1023,10 @@
     <p class="sub" style="margin:16px 0 0"><strong style="color:var(--ink)">Beheerder:</strong> één speler kiest
        “Ik ben beheerder” en krijgt naast zijn drukknop vaste knoppen: “Antwoord tonen” en “Juist” / “Fout”.
        In de finale is hij scheidsrechter; speelt hij die zelf, dan neemt iemand anders het over.</p>
-    <div class="cast-box">
-      <h3>Beeld en stem op de tv</h3>
-      <p><strong>Cast naar tv</strong> zit in deze pagina zelf: ze stuurt het spel én de stem naar een
-         Chromecast of Google TV, of naar een bekabeld tweede scherm (in Chrome of Edge).
-         <strong>Mi Cast / Miracast heeft geen web-API</strong> — een webpagina kan die dus niet rechtstreeks
-         kiezen, en Win+K vindt hem vaak ook niet. Voor Mi Cast blijft
-         <strong>“Cast media to device” in Edge</strong> de route; de stem is nu gewoon paginageluid
-         (net als de piepjes), dus die gaat dan mee naar de tv. Test dat vooraf met de testknop.
-         Engelse titels in een vraag of antwoord leest de stem in het Engels voor — Franse en Duitse
-         titels ook in die taal — terwijl de rest van de zin Nederlands blijft.
-         Lagen de namen bovenaan tijdens een plaatswissel even op elkaar op de tv?
-         Dat was de lagere beeldverversing van het casten, die de schuifanimatie middenin bevroor.
-         Er wordt nu niet meer geschoven: de nieuwe volgorde staat meteen goed en wie wisselde licht even op.</p>
-      <div class="btnrow" style="margin-top:0">
-        <button type="button" class="btn teal" id="castBtn">Cast naar tv</button>
-        <button type="button" class="btn" id="testSoundBtn">Test stem + piep</button>
-        <button type="button" class="btn ghost" id="remoteAudioBtn">Alleen geluid naar tv</button>
-      </div>
-      <p class="cast-status" id="castStatus" aria-live="polite"></p>
-      <p style="margin:0">Hoor je de teststem niet op de tv? Zet het tv-volume hoger, cast opnieuw en test
-         nog eens. Lukt het dan nog niet: verbind de laptop via <strong>Bluetooth</strong> met de tv of een
-         luidspreker bij de tv, gebruik een <strong>HDMI-kabel</strong>, of open deze pagina rechtstreeks in
-         de <strong>browser van de tv</strong> — dan komen beeld en stem sowieso uit de tv.</p>
+    <div class="btnrow" style="margin-top:18px">
+      <button type="button" class="btn" id="testSoundBtn">Test stem + piep</button>
     </div>
+    <p class="cast-status" id="castStatus" aria-live="polite"></p>
     <p class="sub" style="margin:10px 0 0">Laat dit tabblad open tijdens het spel. Telefoon weggevallen
        of opnieuw inloggen na een pauze? Scan de QR-code op het pauzescherm of bij de start van de
        volgende ronde en tik je eigen naam aan.</p>
@@ -1360,6 +1304,48 @@ function buildPrompt(){
   var ageB=Math.max(4,Math.min(99,parseInt($("ageTo").value,10)||70));
   var ageFrom=Math.min(ageA,ageB), ageTo=Math.max(ageA,ageB);
   var wensen=($("themaWensen").value||"").trim();
+  /* Moeilijkheidskalibratie op leeftijd. Zonder dit mikte het model op
+     een familiequiz: bij een groep van alleen volwassenen (bv. 24 tot
+     60) waren de vragen daardoor veel te eenvoudig. Daarom nu expliciet:
+     niveau benoemen, verdeling per ronde in aantallen, verboden
+     trivialiteiten, kalibratievoorbeelden en een zelfcontrole. */
+  var adultGroup=ageFrom>=18;
+  var teenGroup=!adultGroup && ageFrom>=16;
+  var childGroup=ageTo<=15;
+  var yearNow=new Date().getFullYear();
+  var birthFrom=yearNow-ageTo, birthTo=yearNow-ageFrom;
+  var easyCount=Math.max(1,Math.round(config.qPerRound*0.2));
+  var hardCount=Math.max(1,Math.round(config.qPerRound*0.3));
+  var midCount=Math.max(0,config.qPerRound-easyCount-hardCount);
+  var ageGuidance, difficultyLine, selfCheckLine;
+  if(adultGroup){
+    ageGuidance="Dit is een groep met alleen volwassenen (geboren circa "+birthFrom+"–"+birthTo+"); er doen geen kinderen mee, dus stem alles af op volwassen algemene kennis en op wat deze generaties hebben meegemaakt.";
+    difficultyLine="- MOEILIJKHEIDSGRAAD — stevige pubquiz voor volwassenen, zoals Switch op tv: beslist geen familie- of kinderquiz en geen vragen die een 12-jarige ook zou weten. Verdeel elke ronde van "+config.qPerRound+" vragen zo: hoogstens "+easyCount+" toegankelijke vragen (maar nooit triviaal), ongeveer "+midCount+" stevige vragen en minstens "+hardCount+" echt moeilijke vragen waar zelfs goede quizzers even over moeten nadenken. Mik erop dat een gemiddelde deelnemer ongeveer de helft meteen weet; als iedereen bijna alles meteen weet, is het te makkelijk en moet je vragen vervangen door moeilijkere. Begin een ronde met een toegankelijke maar niet triviale vraag, wissel daarna stevig en moeilijk af en zet de moeilijkste vragen tegen het einde. Ook de duels en de finale blijven op dit niveau: kort en snel te beantwoorden, maar niet makkelijk — in de finale geen triviale opwarmers, wel vragen die een kenner binnen enkele seconden kan beantwoorden, want de finalist moet er 4 na elkaar juist hebben. Maak het moeilijk via specifieke kennis (een naam, plaats, jaar, titel of detail dat een kenner weet en een leek niet meteen) en combineer soms twee aanwijzingen in één vraag, maar vermijd pure obscuriteit waar niemand ooit op kan komen. Vermijd ook vragen waarvan het antwoord al in de vraag of in het thema besloten ligt, ja/nee-vragen en vragen die met gokken uit twee of drie mogelijkheden te halen zijn. Spreid muziek, tv, film en sport over de decennia waarin de deelnemers opgroeiden (geboren circa "+birthFrom+"–"+birthTo+"), zodat jongere én oudere volwassenen elk hun sterke vragen hebben. Kies thema's met genoeg diepgang voor stevige vragen; een te breed thema dat alleen simpele opsommingsvragen oplevert (zoals kleuren of dieren in het algemeen) scherp je aan tot een concreter subthema. VERBODEN NIVEAU — zulke vragen nooit gebruiken, ook niet als opwarmer: 'Wat is de hoofdstad van Frankrijk?', 'Hoeveel dagen telt een week?', 'Hoeveel poten heeft een spin?', 'Welke kleur krijg je als je blauw en geel mengt?'. GOED NIVEAU — alleen als kalibratie, gebruik deze vragen en antwoorden zelf NIET in de quiz: 'Wat is de hoofdstad van Australië?' (Canberra), 'Welk chemisch element heeft als symbool W?' (wolfraam), 'Wie componeerde de opera Carmen?' (Georges Bizet), 'Wie schreef de roman Het verdriet van België?' (Hugo Claus).";
+    selfCheckLine="- Zelfcontrole vlak voor je het bestand maakt: loop elke vraag na en vervang elke vraag die meer dan ongeveer 80% van de volwassenen meteen zou weten, waarvan het antwoord in de vraag of het thema besloten ligt, of die met gokken te halen is. Tel per ronde na of de verdeling toegankelijk/stevig/moeilijk klopt en of de moeilijkste vragen achteraan staan; klopt dat niet, herschrijf dan vragen tot het wel klopt.";
+  }else if(teenGroup){
+    ageGuidance="Dit zijn oudere tieners en bijna-volwassenen (geboren circa "+birthFrom+"–"+birthTo+"): mik bijna op volwassen niveau, zonder kinderachtige vragen.";
+    difficultyLine="- MOEILIJKHEIDSGRAAD — stevig, bijna zoals een pubquiz voor volwassenen: geen vragen voor jonge kinderen. Verdeel elke ronde van "+config.qPerRound+" vragen zo: hoogstens "+easyCount+" toegankelijke vragen (maar nooit triviaal), ongeveer "+midCount+" stevige vragen en minstens "+hardCount+" moeilijke vragen. Mik erop dat een gemiddelde deelnemer ongeveer de helft meteen weet. Begin met een toegankelijke vraag, wissel daarna af en zet de moeilijkste vragen tegen het einde; ook duels en finale blijven kort maar stevig. Vermijd trivialiteiten zoals de hoofdstad van Frankrijk of het aantal poten van een spin, vragen waarvan het antwoord al in de vraag besloten ligt en ja/nee-vragen. Spreid muziek, tv, film en sport over wat deze leeftijdsgroep kent én wat net voor hun tijd lag, zodat er ook echte kennisvragen tussen zitten.";
+    selfCheckLine="- Zelfcontrole vlak voor je het bestand maakt: vervang elke vraag die bijna iedereen meteen zou weten of die met gokken te halen is, en tel per ronde na of de verdeling toegankelijk/stevig/moeilijk klopt.";
+  }else if(childGroup){
+    ageGuidance="Dit is een kindergroep (geboren circa "+birthFrom+"–"+birthTo+"): stem alles af op kinderen van "+ageFrom+" tot "+ageTo+" jaar.";
+    difficultyLine="- MOEILIJKHEIDSGRAAD — uitdagend voor kinderen van "+ageFrom+" tot "+ageTo+" jaar, maar haalbaar: de jongste ("+ageFrom+") moet echt kunnen meedoen en de oudste ("+ageTo+") moet ook nog uitgedaagd worden. Zet per ronde de makkelijkste vragen vooraan en de moeilijkste achteraan, en zorg dat elke leeftijd vragen heeft waarin ze kan uitblinken. Vermijd vragen die voor de oudste kinderen kinderachtig zijn en vragen die alleen volwassenen kunnen weten.";
+    selfCheckLine="- Zelfcontrole vlak voor je het bestand maakt: vervang vragen die voor de jongste onmogelijk zijn én vragen die voor de oudste te kinderachtig zijn.";
+  }else{
+    ageGuidance="De jongste ("+ageFrom+") moet echt kunnen meedoen en de oudste ("+ageTo+") moet ook nog uitgedaagd worden: verdeel de vragen over de leeftijden en zorg dat elke leeftijdsgroep vragen heeft waarin ze kan uitblinken (ook vragen waar ouderen voordeel hebben, zoals tv, muziek en gebeurtenissen van vroeger).";
+    difficultyLine="- MOEILIJKHEIDSGRAAD — gemengde leeftijden, dus spreid het niveau bewust in plaats van alles op de jongste af te stemmen: van elke ronde van "+config.qPerRound+" vragen is ongeveer een derde toegankelijk voor de jongste deelnemers, een derde stevig voor tieners en jongvolwassenen en een derde echt uitdagend voor de volwassenen en oudsten. Zet de makkelijkste vragen vooraan en de moeilijkste achteraan. Ook de duels en de finale mogen stevig zijn voor de spelers die dan nog over zijn. Vermijd trivialiteiten die iedereen meteen weet, vragen waarvan het antwoord al in de vraag besloten ligt en ja/nee-vragen.";
+    selfCheckLine="- Zelfcontrole vlak voor je het bestand maakt: vervang vragen die iedereen meteen zou weten en tel per ronde na of jong én oud elk hun uitdagende vragen hebben.";
+  }
+  var themeAudience=adultGroup ? "dat volwassenen aanspreekt en genoeg diepgang heeft voor stevige vragen"
+    : teenGroup ? "dat oudere tieners aanspreekt en genoeg diepgang heeft voor stevige vragen"
+    : childGroup ? "dat kinderen van "+ageFrom+" tot "+ageTo+" jaar leuk vinden"
+    : "dat voor jong en oud leuk is";
+  var mediaSongLevel=adultGroup
+    ? "herkenbaar is voor volwassenen van "+ageFrom+" tot "+ageTo+" jaar, maar niet het allerbekendste nummer van die artiest — een stevige herkenningsvraag, geen weggevertje; spreid de liedjes over de decennia waarin de deelnemers opgroeiden (geboren circa "+birthFrom+"–"+birthTo+")"
+    : childGroup ? "dat kinderen van "+ageFrom+" tot "+ageTo+" jaar kennen"
+    : "dat jong en oud kunnen herkennen";
+  var mediaFotoLevel=adultGroup
+    ? " Kies voor volwassenen niet het allerbekendste onderwerp van het land als dat te makkelijk is; een herkenbaar maar minder voor de hand liggend persoon, monument of voorwerp maakt de vraag steviger."
+    : "";
   var themaKeuze="Meng standaardthema's (bijvoorbeeld muziek, sport, eten, film, dieren, geschiedenis, wetenschap of België) "+
     "met specialere thema's, bijvoorbeeld boeken, tv-programma's, Disney, Pokémon, spelletjes (bord- en videogames), "+
     "reizen of aardrijkskunde — of bedenk zelf iets originelers, zoals ruimte, uitvindingen, feestdagen, beroepen, "+
@@ -1397,7 +1383,8 @@ function buildPrompt(){
     "- Precies "+rounds+" rondes (één per ronde van het spel), elk met een ander thema en precies "+config.qPerRound+" vragen.",
     "- Daarnaast minstens "+finaleNeededCount()+" finalevragen (finale van "+config.finaleSeconds+" seconden: seconden/2+20, zodat de vragen nooit opraken voor de tijd om is): een evenwichtige mix van uitsluitend de thema's uit de rondes hierboven (geen nieuwe thema's), kort en snel te beantwoorden, want de finalist moet 4 vragen na elkaar juist hebben.",
     "- Het thema is telkens één woord van 4 tot 10 letters, in hoofdletters en zonder accenten of leestekens (dus POKEMON, niet POKÉMON). Het anagram bevat exact dezelfde letters als het thema, door elkaar gehusseld. Het voorbeeld hierboven (THEMA → TMHEA) toont alleen het formaat: gebruik THEMA zelf niet als thema. Past een onderwerp niet in één woord van 4 tot 10 letters, kies dan een kort themawoord dat het dekt, bijvoorbeeld TELEVISIE voor tv-programma's of LANDEN voor aardrijkskunde.",
-    "- Leeftijd van de deelnemers: van "+ageFrom+" tot "+ageTo+" jaar. De jongste ("+ageFrom+") moet echt kunnen meedoen en de oudste ("+ageTo+") moet ook nog uitgedaagd worden: zet per ronde de makkelijkste vragen vooraan en de moeilijkste achteraan, verdeel de vragen over de leeftijden, en zorg dat elke leeftijdsgroep vragen heeft waarin ze kan uitblinken (ook vragen waar ouderen voordeel hebben, zoals tv, muziek en gebeurtenissen van vroeger).",
+    "- Leeftijd van de deelnemers: van "+ageFrom+" tot "+ageTo+" jaar. "+ageGuidance,
+    difficultyLine,
     "- De laatste twee rondes zijn duels (eerst met 3 spelers, daarna met 2): maak die vragen extra kort en snel te beantwoorden. Het duwduel met 2 spelers speelt door tot iemand van de ladder valt, zonder vragenlimiet; zijn de vragen van die ronde op, dan vult de app aan uit de finalevragen, dus zorg dat ook die daarvoor geschikt zijn. De beheerder en scheidsrechter kennen de antwoorden vooraf niet; het antwoord wordt pas na het antwoorden op het scherm getoond en dan beoordeeld, dus elk antwoord moet eenduidig juist of fout te beoordelen zijn.",
     wensen ? "- Thema-suggesties: "+wensen+". Dit zijn alleen richtingaanwijzers, geen thema's: gebruik geen enkele "+
       "suggestie letterlijk als themawoord van een ronde, ook niet in enkelvoud of meervoud of als voor de hand liggend "+
@@ -1409,15 +1396,16 @@ function buildPrompt(){
       "evenementen of geschiedenis binnen die context. Gebruik elke suggestie voor hoogstens één ronde; zijn er meer "+
       "rondes dan suggesties, vul dan aan met andere afwisselende thema's zonder herhaling, en zijn er meer suggesties "+
       "dan rondes, kies dan een deel ervan. "+themaKeuze
-           : "- Kies voor elke ronde een ander, verrassend thema dat voor jong en oud leuk is. "+themaKeuze,
+           : "- Kies voor elke ronde een ander, verrassend thema "+themeAudience+". "+themaKeuze,
     config.media
-      ? "- FOTO- EN GELUIDSVRAGEN (maak de quiz levendig, maar overdrijf niet): zet in hoogstens de helft van de rondes één mediavraag, nooit meer dan één per ronde, en nooit in de laatste twee rondes (de duels) of in de finale — daar moet het snel gaan. De app laadt de foto of het fragment zelf vanuit een zoekterm of url in de JSON; er wordt niets apart opgeladen. Twee soorten, zoals in het voorbeeld hierboven: (1) FOTOVRAAG: voeg \"wikipedia\" toe met de zoekterm voor de foto: de exacte titel van het Nederlandstalige Wikipedia-artikel over de persoon, het monument, de plek, het dier of het voorwerp dat geraden moet worden (bv. \"Eddy Merckx\", \"Atomium\", \"Reuzenpanda\"). Vermijd doorverwijspagina's: heeft het artikel een toevoeging tussen haakjes of een plaatsnaam nodig om eenduidig te zijn, zet die erbij (bv. \"Vrijheidsbeeld (New York)\", niet alleen \"Vrijheidsbeeld\"). Zet het antwoord op de volledige, exacte naam van het onderwerp en neem die naam ook op in \"alternatieven\", zodat de app daarop kan terugvallen als de zoekterm geen foto oplevert. Kies alleen onderwerpen waarvan je zeker weet dat er een herkenbare foto van bestaat. De vraagtekst mag het antwoord niet verraden (bv. \"Welke persoon herken je op deze foto?\", \"Welk monument herken je hier?\" of \"Welk gebouw zie je hier?\"). Een \"foto\"-veld met een rechtstreekse https-url naar een afbeelding (liefst upload.wikimedia.org) mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"foto\" anders weg — de zoekterm volstaat. (2) GELUIDSVRAAG: voeg \"liedje\" toe met de zoekterm \"Artiest - Titel\" van een heel bekend liedje dat zeker op iTunes/Apple Music staat; de app zoekt en speelt zelf een fragment af. De vraag is bv. \"Van welk liedje hoor je een fragment?\" (antwoord = de titel, zet ook \"Artiest - Titel\" in \"alternatieven\") of \"Wie zingt dit fragment?\" (antwoord = de artiest). Een \"geluid\"-veld met een rechtstreekse https-url naar een mp3-fragment mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"geluid\" anders weg. Kies liedjes die jong en oud kunnen herkennen en die bij het rondethema passen; een liedjesvraag past dus vooral in een muziek- of filmronde, een fotovraag kan in bijna elke ronde."
+      ? "- FOTO- EN GELUIDSVRAGEN (maak de quiz levendig, maar overdrijf niet): zet in hoogstens de helft van de rondes één mediavraag, nooit meer dan één per ronde, en nooit in de laatste twee rondes (de duels) of in de finale — daar moet het snel gaan. De app laadt de foto of het fragment zelf vanuit een zoekterm of url in de JSON; er wordt niets apart opgeladen. Twee soorten, zoals in het voorbeeld hierboven: (1) FOTOVRAAG: voeg \"wikipedia\" toe met de zoekterm voor de foto: de exacte titel van het Nederlandstalige Wikipedia-artikel over de persoon, het monument, de plek, het dier of het voorwerp dat geraden moet worden (bv. \"Eddy Merckx\", \"Atomium\", \"Reuzenpanda\"). Vermijd doorverwijspagina's: heeft het artikel een toevoeging tussen haakjes of een plaatsnaam nodig om eenduidig te zijn, zet die erbij (bv. \"Vrijheidsbeeld (New York)\", niet alleen \"Vrijheidsbeeld\"). Zet het antwoord op de volledige, exacte naam van het onderwerp en neem die naam ook op in \"alternatieven\", zodat de app daarop kan terugvallen als de zoekterm geen foto oplevert. Kies alleen onderwerpen waarvan je zeker weet dat er een herkenbare foto van bestaat."+mediaFotoLevel+" De vraagtekst mag het antwoord niet verraden (bv. \"Welke persoon herken je op deze foto?\", \"Welk monument herken je hier?\" of \"Welk gebouw zie je hier?\"). Een \"foto\"-veld met een rechtstreekse https-url naar een afbeelding (liefst upload.wikimedia.org) mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"foto\" anders weg — de zoekterm volstaat. (2) GELUIDSVRAAG: voeg \"liedje\" toe met de zoekterm \"Artiest - Titel\" van een liedje dat zeker op iTunes/Apple Music staat en "+mediaSongLevel+"; de app zoekt en speelt zelf een fragment af. De vraag is bv. \"Van welk liedje hoor je een fragment?\" (antwoord = de titel, zet ook \"Artiest - Titel\" in \"alternatieven\") of \"Wie zingt dit fragment?\" (antwoord = de artiest). Een \"geluid\"-veld met een rechtstreekse https-url naar een mp3-fragment mag alleen als je die url exact en zeker weet; verzin nooit een url en laat \"geluid\" anders weg. Het liedje moet bij het rondethema passen; een liedjesvraag past dus vooral in een muziek- of filmronde, een fotovraag kan in bijna elke ronde."
       : "- Geen foto- of geluidsvragen: alleen gewone tekstvragen, zonder media-velden.",
     "- Taal: Nederlands (Vlaams). Geen meerkeuzevragen: elk antwoord is kort, 1 tot 4 woorden of een getal.",
     "- Zet titels van liedjes, films, boeken en tv-programma's altijd tussen “ ” in de vraag én in het antwoord, ook als de titel Engels of een andere taal is: de app leest een titel dan in de juiste taal voor in plaats van met een Nederlandse uitspraak. Schrijf anderstalige titels en namen in hun originele spelling, zonder fonetische aanpassing. Gewone antwoorden die geen titel zijn, zet je niet tussen aanhalingstekens.",
     "- Vul bij elk antwoord \"alternatieven\" in met aanvaardbare varianten: synoniemen, met en zonder lidwoord, getallen als cijfer én als woord (bv. \"6\" en \"zes\").",
     "- Vermijd vragen met meerdere mogelijke antwoorden en vragen over heel recente gebeurtenissen.",
     "- Elke vraag in de hele quiz is uniek: geen enkele vraag mag herhaald worden, ook niet tussen de rondes en de finale onderling, en ook niet licht herformuleerd met hetzelfde antwoord. Een gestelde vraag komt in het spel nooit terug, dus dubbele vragen zouden het spel inkorten. Alleen bij foto- en geluidsvragen mag dezelfde vraagtekst terugkomen als de foto of het fragment anders is.",
+    selfCheckLine,
     "- Controleer dat elk antwoord feitelijk juist is."
   ];
   return lines.filter(function(l){ return l!==null; }).join("\n");
@@ -2352,9 +2340,20 @@ function dedupeQuizForGame(quiz){
    (Het oude Google-TTS-adres dat hier eerst stond geeft intussen een
    404; daardoor viel de stem altijd terug op de laptopstem en kwam ze
    nooit op de tv. Daarom nu een werkende mp3-route, met cache en
-   voorladen van de volgende vraag tegen de wachttijd.) */
+   voorladen van de volgende vraag tegen de wachttijd.)
+
+   Waarom de stem halverwege een spel kon wegvallen: het mp3-bestand is
+   vlak na de aanvraag soms nog niet klaar (de server antwoordt dan
+   even 403). Wie het meteen afspeelt, krijgt een fout en viel terug op
+   de laptopstem — die niet mee cast, dus stilte op de tv. Na drie van
+   zulke haperingen schakelde de oude code zelfs definitief over op die
+   laptopstem, voor de rest van het spel. Daarom nu: wachten tot de
+   stemdienst meldt dat het bestand klaar is, bij een hapering opnieuw
+   proberen, en elke nieuwe zin altijd eerst weer als paginageluid
+   proberen. De laptopstem blijft alleen de laatste terugval voor die
+   ene zin. */
 function speechAvailable(){ return soundOn; }
-var voiceAudio=null, voiceToken=0, voiceAudioFailures=0;
+var voiceAudio=null, voiceToken=0;
 var voiceCache={}, voiceFallbackUsed=false;
 function ensureVoiceAudio(){
   if(!voiceAudio) voiceAudio=attachAudio(new Audio(),"voiceAudio");
@@ -2663,8 +2662,9 @@ function makeUtterance(text, style, lang){
 function synthSpeak(segments, style, token, done){
   voiceFallbackUsed=true;
   if(typeof setCastStatus==="function" && !isTvReceiver)
-    setCastStatus("Let op: de stem valt terug op de computerstem van dit toestel; "+
-      "die gaat niet mee met casten. Controleer de internetverbinding en test opnieuw.");
+    setCastStatus("Let op: de stemdienst was even onbereikbaar, dus deze zin valt terug op de "+
+      "computerstem van dit toestel; die gaat niet mee met casten. De volgende zin probeert "+
+      "automatisch opnieuw als paginageluid. Blijft dit gebeuren, controleer dan de internetverbinding.");
   if(!("speechSynthesis" in window) ||
      typeof SpeechSynthesisUtterance==="undefined"){ done(); return; }
   if(typeof segments==="string") segments=[{text:segments,lang:"nl"}];
@@ -2714,22 +2714,76 @@ function chunkSegments(text){
 }
 /* Stem als mp3 ophalen in de taal van het stuk (met cache: dezelfde zin
    wordt maar één keer opgehaald, en de volgende vraag wordt alvast
-   voorgeladen). */
-function fetchVoiceUrl(text, lang){
+   voorgeladen). De stemdienst maakt het bestand eerst aan: meteen
+   afspelen geeft dan een 403 en dus stilte op de tv. Daarom wachten we
+   tot de dienst meldt dat het bestand klaar is ("Done"), en proberen
+   we de aanvraag bij een hapering opnieuw in plaats van meteen op de
+   laptopstem terug te vallen. */
+function voiceDelay(ms){
+  return new Promise(function(resolve){ setTimeout(resolve,ms); });
+}
+function voiceFetchJson(url, options){
+  return new Promise(function(resolve,reject){
+    var settled=false;
+    var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+    if(ctrl){
+      options=options||{};
+      try{ options.signal=ctrl.signal; }catch(e){}
+    }
+    var timer=setTimeout(function(){
+      if(settled) return;
+      settled=true;
+      if(ctrl){ try{ ctrl.abort(); }catch(e){} }
+      reject(new Error("stem-timeout"));
+    },9000);
+    fetch(url,options).then(function(r){
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return r.json();
+    }).then(function(data){
+      if(settled) return;
+      settled=true; clearTimeout(timer); resolve(data);
+    }).catch(function(e){
+      if(settled) return;
+      settled=true; clearTimeout(timer); reject(e);
+    });
+  });
+}
+function waitVoiceReady(id, tries){
+  var fileUrl="https://files.soundoftext.com/"+id+".mp3";
+  return voiceFetchJson("https://api.soundoftext.com/sounds/"+id)
+    .then(function(data){
+      if(data && data.status==="Done") return data.location||fileUrl;
+      /* Nog bezig: even wachten en opnieuw kijken. Duurt het erg lang,
+         dan toch het bestand proberen; de afspeel-herkansing vangt een
+         te vroege poging op. */
+      if(tries>=24) return fileUrl;
+      return voiceDelay(400).then(function(){ return waitVoiceReady(id,tries+1); });
+    }).catch(function(){
+      /* Statusroute hapert: het bestand kan er intussen toch al zijn. */
+      if(tries>=6) return fileUrl;
+      return voiceDelay(500).then(function(){ return waitVoiceReady(id,tries+1); });
+    });
+}
+function requestVoiceUrl(text, lang, attempt){
   var info=VOICE_LANG[lang]||VOICE_LANG.nl;
-  var key=(lang||"nl")+"|"+text;
-  if(voiceCache[key]) return voiceCache[key];
-  var promise=fetch("https://api.soundoftext.com/sounds",{
+  return voiceFetchJson("https://api.soundoftext.com/sounds",{
     method:"POST",
     headers:{"Content-Type":"application/json"},
     body:JSON.stringify({engine:"Google",data:{text:text,voice:info.tts}})
-  }).then(function(r){
-    if(!r.ok) throw new Error("HTTP "+r.status);
-    return r.json();
   }).then(function(data){
     if(!data || !data.id) throw new Error("geen stem");
-    return "https://files.soundoftext.com/"+data.id+".mp3";
+    return waitVoiceReady(data.id,0);
+  }).catch(function(e){
+    if(attempt>=2) throw e;
+    return voiceDelay(attempt===0?700:1800).then(function(){
+      return requestVoiceUrl(text,lang,attempt+1);
+    });
   });
+}
+function fetchVoiceUrl(text, lang){
+  var key=(lang||"nl")+"|"+text;
+  if(voiceCache[key]) return voiceCache[key];
+  var promise=requestVoiceUrl(text,lang,0);
   voiceCache[key]=promise;
   promise.catch(function(){ delete voiceCache[key]; });
   return promise;
@@ -2755,9 +2809,11 @@ function speakText(text, kind, onDone){
     if(finished) return; finished=true;
     if(onDone) onDone();
   }
-  /* Veiligheid: als het einde-signaal uitblijft, rondt de zin toch af. */
+  /* Veiligheid: als het einde-signaal uitblijft, rondt de zin toch af.
+     Ruim genoeg voor het wachten op de stemdienst plus herkansingen,
+     anders start bv. een fragment terwijl de stem nog moet beginnen. */
   setTimeout(function(){ if(token===voiceToken) done(); },
-    Math.min(45000, text.length*90/style.rate+6000));
+    Math.min(60000, Math.max(25000, text.length*90/style.rate+15000)));
   /* Gecast via de pagina zelf: de tv spreekt, dit toestel blijft stil
      zodat er geen echo of vertraging tussen zit. */
   if(typeof presentationConnected==="function" && presentationConnected() && !isTvReceiver){
@@ -2767,7 +2823,9 @@ function speakText(text, kind, onDone){
     return;
   }
   var chunks=chunkSegments(text);
-  if(voiceAudioFailures>=3){ synthSpeak(chunks, style, token, done); return; }
+  /* Altijd eerst als paginageluid proberen, ook na eerdere haperingen:
+     definitief overschakelen op de laptopstem betekende stilte op de tv
+     voor de rest van het spel. */
   ensureVoiceAudio();
   voiceAudio.volume=1;
   /* Toonhoogte behouden op tempo: anders klinkt de volwassen stem
@@ -2782,14 +2840,28 @@ function speakText(text, kind, onDone){
   chunks.forEach(function(chunk){
     fetchVoiceUrl(chunk.text, chunk.lang).catch(function(){});
   });
-  (function playChunk(i){
+  (function playChunk(i, attempt){
+    attempt=attempt||0;
     if(token!==voiceToken) return;
-    if(i>=chunks.length){ voiceAudioFailures=0; done(); return; }
+    if(i>=chunks.length){
+      /* Gelukt als paginageluid: een eerdere terugval-waarschuwing is
+         niet meer van toepassing. */
+      if(voiceFallbackUsed){ voiceFallbackUsed=false; setCastStatus(""); }
+      done(); return;
+    }
     var chunkFailed=false;
     function fail(){
       if(token!==voiceToken || chunkFailed) return;
       chunkFailed=true;
-      voiceAudioFailures++;
+      /* Eerst herkansen: het bestand was misschien net nog niet klaar,
+         of de verbinding haperde even. Pas daarna de terugvalstem, en
+         alleen voor deze zin. */
+      if(attempt<2){
+        setTimeout(function(){
+          if(token===voiceToken) playChunk(i,attempt+1);
+        },600*(attempt+1));
+        return;
+      }
       /* Eerste stuk mislukt: hele zin met de terugvalstem. Later stuk:
          alleen de rest, zodat er niets herhaald wordt. */
       synthSpeak(chunks.slice(i), style, token, done);
@@ -2798,7 +2870,9 @@ function speakText(text, kind, onDone){
       if(token!==voiceToken) return;
       voiceAudio.onended=function(){ if(token===voiceToken) playChunk(i+1); };
       voiceAudio.onerror=fail;
-      voiceAudio.src=url;
+      voiceAudio.src=attempt
+        ? url+(url.indexOf("?")<0?"?":"&")+"herkansing="+attempt
+        : url;
       voiceAudio.playbackRate=style.rate*(chunks[i].lang!=="nl"?0.97:1);
       var p=voiceAudio.play();
       if(p && p.catch) p.catch(function(){
@@ -3053,7 +3127,7 @@ function testSound(){
       "presenter",function(){
         if(!voiceFallbackUsed)
           setCastStatus("Test klaar. Hoorde je piep én stem op de tv? Dan cast het geluid goed mee. "+
-            "Hoorde je ze alleen op dit toestel, cast dan opnieuw of kies een andere route hierboven.");
+            "Hoorde je ze alleen op dit toestel, cast dan opnieuw en test nog eens.");
       });
   },350);
 }
@@ -5703,9 +5777,7 @@ $("demoBtn").addEventListener("click",function(){
   }
   processQuizData(demoQuiz(),"voorbeeldvragen",true);
 });
-$("castBtn").addEventListener("click",startCast);
 $("testSoundBtn").addEventListener("click",testSound);
-$("remoteAudioBtn").addEventListener("click",remoteAudioToTv);
 $("roomBtn").addEventListener("click",function(){
   if(hostRoomOpen || hostPeer || hostCreating) closeRoom();
   else createRoom();
