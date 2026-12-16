@@ -673,6 +673,24 @@
   .qr-frame canvas{width:150px;height:150px}
   .qr-box p{margin:8px 0 0;color:var(--muted);font-size:.92rem;max-width:190px}
   .qr-box .qr-url{color:var(--teal);font-weight:700;word-break:break-all}
+  /* QR-inlogbalk bij de start van elke ronde (en status op het pauzescherm):
+     wie na een pauze opnieuw wil inloggen, scant en tikt zijn naam aan. */
+  .rejoin-bar{
+    display:flex;align-items:center;gap:18px;text-align:left;
+    margin:clamp(12px,2.4vh,22px) auto 0;width:100%;max-width:860px;
+    border:1px solid var(--line);border-radius:16px;padding:12px 18px 12px 12px;
+    background:rgba(6,18,56,.72);
+  }
+  .rejoin-bar .qr-frame{flex:0 0 auto;padding:7px;border-radius:11px}
+  .rejoin-bar .qr-frame canvas{width:clamp(82px,14vh,124px);height:clamp(82px,14vh,124px)}
+  .rejoin-text{min-width:0}
+  .rejoin-text strong{display:block;font-size:1.08rem;color:var(--ink)}
+  .rejoin-text p{margin:3px 0 0;color:var(--muted);font-size:.98rem;line-height:1.42}
+  .rejoin-status{margin:7px 0 0;font-weight:700;color:#ffe1a1}
+  .rejoin-status.ok{color:var(--green)}
+  .qr-box.compact .qr-frame canvas{width:clamp(104px,17vh,150px);height:clamp(104px,17vh,150px)}
+  .pause-status{margin:10px auto 0;font-weight:700;color:#ffe1a1}
+  .pause-status.ok{color:var(--green)}
   .save-box{margin-top:16px;border:1px dashed var(--line);border-radius:16px;padding:16px 18px}
   .save-box h3{margin:0 0 4px;font-size:1.15rem}
   .save-box p{margin:0;color:var(--muted)}
@@ -732,6 +750,11 @@
   }
   @media(max-width:700px){
     .qr-frame canvas{width:132px;height:132px}
+    .rejoin-bar{gap:12px;padding:10px 12px 10px 10px}
+    .rejoin-bar .qr-frame canvas{width:76px;height:76px}
+    .rejoin-text strong{font-size:1rem}
+    .rejoin-text p{font-size:.9rem}
+    .rejoin-extra{display:none}
     .answer-timer .at-num{font-size:2.6rem}
     #game .gamebar .btn{padding:9px 12px}
     #game .iconbtn{width:42px;height:42px}
@@ -928,10 +951,14 @@
     </div>
     <div class="save-box">
       <h3>Pauzeren en later verder spelen</h3>
-      <p>Stop je na een ronde? Pauzeer het spel op het tv-scherm en download daar het bewaarbestand.
-         Laad dat bestand hier later opnieuw in, maak een nieuwe spelkamer en iedereen verbindt opnieuw
-         met zijn naam — wie al afgevallen was, blijft afgevallen. Het bewaarbestand bevat de vragen:
-         deel het niet met de spelers en open het niet zelf.</p>
+      <p><strong style="color:var(--ink)">Scherm blijft aan?</strong> Dan is er geen bewaarbestand nodig.
+         Pauzeer het spel op het tv-scherm (dat kan na elke ronde): de spelkamer blijft open met dezelfde
+         spelcode. Iedereen logt opnieuw in via de QR-code op het pauzescherm en bij de start van elke
+         nieuwe ronde — scan, tik je eigen naam aan, klaar. Wie al afgevallen was, blijft afgevallen.</p>
+      <p style="margin-top:8px"><strong style="color:var(--ink)">Tabblad sluiten?</strong> Download dan bij
+         het pauzeren het bewaarbestand en laad het hier later opnieuw in. Maak daarna een nieuwe spelkamer
+         en iedereen verbindt opnieuw met zijn naam. Het bewaarbestand bevat de vragen: deel het niet met
+         de spelers en open het niet zelf.</p>
       <div class="btnrow">
         <label class="btn" for="saveFileInput">Laad bewaarbestand</label>
         <input type="file" id="saveFileInput" accept=".json,application/json,text/plain" class="hidden" />
@@ -942,8 +969,9 @@
     <p class="sub" style="margin:16px 0 0"><strong style="color:var(--ink)">Beheerder:</strong> één speler kiest
        “Ik ben beheerder” en krijgt naast zijn drukknop vaste knoppen: “Antwoord tonen” en “Juist” / “Fout”.
        In de finale is hij scheidsrechter; speelt hij die zelf, dan neemt iemand anders het over.</p>
-    <p class="sub" style="margin:10px 0 0">Laat dit tabblad open tijdens het spel. Telefoon weggevallen?
-       Opnieuw verbinden met dezelfde code en naam.</p>
+    <p class="sub" style="margin:10px 0 0">Laat dit tabblad open tijdens het spel. Telefoon weggevallen
+       of opnieuw inloggen na een pauze? Scan de QR-code op het pauzescherm of bij de start van de
+       volgende ronde en tik je eigen naam aan.</p>
   </section>
 
   <div class="startbar">
@@ -2182,8 +2210,10 @@ function renderGame(animateStandings){
       '<p class="move-note" style="max-width:820px">'+uitleg+'</p>'+
       '<div class="intro-points">'+punten+'</div>'+
       '<p class="hint">Drukken kan pas na het voorlezen. Wie drukt, heeft 5 seconden om te antwoorden.</p>'+
+      rejoinBarHTML()+
       '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="nextBtn">Toon het anagram</button></div>';
     stage.innerHTML=html;
+    if(hostRoomOpen) drawQrInto($("roundQr"), joinUrlWithCode());
     $("nextBtn").addEventListener("click",adminAdvance);
     $("nextBtn").focus();
   }
@@ -2191,17 +2221,20 @@ function renderGame(animateStandings){
     html='<p class="kicker">Spel gepauzeerd</p>'+
       '<p class="question">Even pauze — we spelen zo verder met ronde '+(G.round+1)+'.</p>'+
       '<p class="move-note">Nog in het spel: <strong>'+esc(G.order.join(", "))+'</strong>.'+
-      (G.eliminated.length?'<br>Al afgevallen (blijft afgevallen): '+esc(G.eliminated.join(", "))+".":"")+
-      (hostRoomOpen?'<br>Opnieuw verbinden kan met spelcode <strong>'+esc(hostCode)+'</strong> of door de QR-code te scannen.':"")+'</p>'+
+      (G.eliminated.length?'<br>Al afgevallen (blijft afgevallen): '+esc(G.eliminated.join(", "))+".":"")+'</p>'+
       (hostRoomOpen
-        ? '<div class="qr-box" style="margin-top:14px"><div class="qr-frame" id="pauseQr"></div>'+
-          '<p style="margin-left:auto;margin-right:auto">Scan om opnieuw te verbinden<br /><span class="qr-url">sdelr85.github.io/switch-quiz</span></p></div>'
+        ? '<div class="qr-box compact" style="margin-top:14px"><div class="qr-frame" id="pauseQr"></div>'+
+          '<p style="margin-left:auto;margin-right:auto;max-width:340px">Opnieuw inloggen? Scan de QR-code — spelcode '+
+          '<strong style="color:var(--ink)">'+esc(hostCode)+'</strong> zit al in de link — en tik daarna je eigen naam aan.</p></div>'+
+          rejoinStatusHTML("pause-status")
         : "")+
       '<div class="btnrow" style="justify-content:center">'+
       '<button type="button" class="btn primary big" id="resumeBtn">Hervat het spel</button>'+
       '<button type="button" class="btn big" id="saveBtn">Bewaar spel (download)</button></div>'+
-      '<p class="hint">Stop je voor vandaag? Download het bewaarbestand en laad het later opnieuw in op de startpagina. '+
-      'Het bestand bevat de vragen: deel het niet met de spelers.</p>';
+      '<p class="hint" style="max-width:860px">Laat je dit scherm aan staan, dan is er geen bewaarbestand nodig: '+
+      'de spelkamer blijft open met dezelfde code en iedereen logt via de QR-code opnieuw in. '+
+      'Alleen als je dit tabblad sluit, heb je het bewaarbestand nodig om later verder te spelen. '+
+      'Het bevat de vragen: deel het niet met de spelers.</p>';
     stage.innerHTML=html;
     if(hostRoomOpen) drawQrInto($("pauseQr"), joinUrlWithCode());
     $("resumeBtn").addEventListener("click",resumeGame);
@@ -2327,9 +2360,13 @@ function renderGame(animateStandings){
         '<p class="move-note">'+esc(G.order[0])+' blijft staan en speelt de finale. '+
         'Goed gespeeld, '+esc(out)+'! Je kijkt verder mee en kan scheidsrechter worden in de finale.</p>'+
         '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="nextBtn">Naar de winnaar</button>'+
-        '<button type="button" class="btn big" id="pauseSaveBtn">Bewaar &amp; pauzeer</button></div>';
+        '<button type="button" class="btn big" id="pauseBtn2">Pauzeer</button>'+
+        '<button type="button" class="btn big" id="pauseSaveBtn">Bewaar &amp; pauzeer</button></div>'+
+        '<p class="hint" style="max-width:860px">Even stoppen? Pauzeer en laat dit scherm aan staan: iedereen logt '+
+        'daarna via de QR-code op het pauzescherm opnieuw in, zonder bewaarbestand. Bewaar alleen als je dit tabblad wil sluiten.</p>';
       stage.innerHTML=html;
       $("nextBtn").addEventListener("click",nextRoundOrWinner);
+      $("pauseBtn2").addEventListener("click",pauseGame);
       $("pauseSaveBtn").addEventListener("click",function(){ pauseGame(); downloadSave(); });
       $("nextBtn").focus();
       broadcastState();
@@ -2341,10 +2378,14 @@ function renderGame(animateStandings){
         (G.order.length===1?' en kan scheidsrechter worden in de finale.':'.')+'</p>'+
       '<div class="btnrow" style="justify-content:center"><button type="button" class="btn primary big" id="nextBtn">'+
       (G.order.length===1 ? "Naar de winnaar" : "Start ronde "+(G.round+2))+'</button>'+
+      '<button type="button" class="btn big" id="pauseBtn2">Pauzeer</button>'+
       '<button type="button" class="btn big" id="pauseSaveBtn">Bewaar &amp; pauzeer</button></div>'+
-      '<p class="hint">Stop je hier voor vandaag? Bewaar het spel en laad het later opnieuw in: afgevallen spelers blijven afgevallen.</p>';
+      '<p class="hint" style="max-width:860px">Stop je hier even? Pauzeer en laat dit scherm aan staan: iedereen logt '+
+      'daarna via de QR-code op het pauzescherm en bij de start van de volgende ronde opnieuw in, zonder bewaarbestand. '+
+      'Bewaar alleen als je dit tabblad wil sluiten. Afgevallen spelers blijven afgevallen.</p>';
     stage.innerHTML=html;
     $("nextBtn").addEventListener("click",nextRoundOrWinner);
+    $("pauseBtn2").addEventListener("click",pauseGame);
     $("pauseSaveBtn").addEventListener("click",function(){ pauseGame(); downloadSave(); });
     $("nextBtn").focus();
   }
@@ -2683,11 +2724,14 @@ function proposeReferee(){
 
 
 /* ---------- pauzeren, bewaren en later hervatten ----------
-   Pauzeren kan altijd (ook na een ronde): het tv-scherm toont de spelcode
-   en QR-code om opnieuw te verbinden. Wie het tabblad wil sluiten,
-   downloadt het bewaarbestand en laadt het later opnieuw in; iedereen
-   verbindt dan opnieuw met zijn naam in een nieuwe spelkamer. Wie al
-   afgevallen was, staat in de afgevallen-lijst en kan niet meer drukken. */
+   Pauzeren kan altijd (ook na een ronde). Blijft het tv-tabblad aan
+   staan, dan is er geen bewaarbestand nodig: dezelfde spelkamer en
+   spelcode blijven bestaan en iedereen logt opnieuw in via de QR-code
+   op het pauzescherm en bij de start van elke nieuwe ronde. Wie het
+   tabblad wil sluiten, downloadt het bewaarbestand en laadt het later
+   opnieuw in; iedereen verbindt dan opnieuw met zijn naam in een nieuwe
+   spelkamer. Wie al afgevallen was, staat in de afgevallen-lijst en kan
+   niet meer drukken. */
 function pauseGame(){
   if(!G || G.phase==="paused") return;
   G.resumePhase=G.phase;
@@ -2884,6 +2928,58 @@ function updateJoinQr(){
   if(label) label.innerHTML=hostCode
     ? 'Scan om mee te spelen — spelcode <strong>'+esc(hostCode)+'</strong> zit al in de link<br /><span class="qr-url">sdelr85.github.io/switch-quiz</span>'
     : 'Scan met je telefoon om mee te spelen<br /><span class="qr-url">sdelr85.github.io/switch-quiz</span>';
+}
+
+/* ---------- opnieuw inloggen via QR (pauze zonder bewaarbestand) ----------
+   Zolang het tv-tabblad open blijft, blijft dezelfde spelkamer met
+   dezelfde spelcode bestaan en is er geen bewaarbestand nodig. Bij de
+   start van elke ronde (en op het pauzescherm) staat daarom de QR-code
+   met de spelcode in de link: scan, tik je eigen naam aan en je zit weer
+   in het spel. Een telefoon die open bleef staan, verbindt vanzelf
+   opnieuw en krijgt zijn naam automatisch terug. Wie al afgevallen was,
+   kan wel opnieuw inloggen maar blijft afgevallen en kan niet drukken.
+   De statusregel toont live wie nog ontbreekt, zodat de beheerder pas
+   start als iedereen weer binnen is. */
+function rejoinNeededNames(){
+  if(!G) return [];
+  var names=G.order.slice();
+  if(hostAdminName && names.indexOf(hostAdminName)<0) names.push(hostAdminName);
+  return names;
+}
+function rejoinStatus(){
+  var needed=rejoinNeededNames();
+  var missing=needed.filter(function(n){ return !hostClaims[n]; });
+  if(hostRoomOpen && !hostConnected)
+    return {ok:false, text:"Verbinding van dit scherm wordt hersteld… even geduld, de spelcode blijft dezelfde."};
+  if(!missing.length)
+    return {ok:true, text:"Iedereen is verbonden — klaar om te spelen."};
+  return {ok:false, text:"Nog niet verbonden: "+missing.join(", ")+
+    " ("+(needed.length-missing.length)+" van "+needed.length+" binnen)."};
+}
+function rejoinStatusHTML(cls){
+  var st=rejoinStatus();
+  return '<p class="'+cls+(st.ok?" ok":"")+'" id="rejoinStatus" aria-live="polite">'+esc(st.text)+'</p>';
+}
+function rejoinBarHTML(){
+  if(!hostRoomOpen) return "";
+  return '<div class="rejoin-bar">'+
+    '<div class="qr-frame" id="roundQr" aria-label="QR-code om opnieuw in te loggen"></div>'+
+    '<div class="rejoin-text"><strong>Opnieuw inloggen? Scan de QR-code</strong>'+
+    '<p>Spelcode <strong style="display:inline;font-size:inherit">'+esc(hostCode)+'</strong> zit al in de link: '+
+    'scan, tik je eigen naam aan en je zit weer in dezelfde spelkamer — ook na een pauze, '+
+    'zonder bewaarbestand.<span class="rejoin-extra"> Wie al afgevallen was, blijft afgevallen.</span></p>'+
+    rejoinStatusHTML("rejoin-status")+
+    '</div></div>';
+}
+/* Live bijwerken zodra iemand verbindt of wegvalt, zonder het hele
+   scherm opnieuw op te bouwen (updateLobbyUI wordt bij elke claim en
+   elke weggevallen telefoon aangeroepen). */
+function refreshRejoinStatus(){
+  var el=$("rejoinStatus");
+  if(!el || !G || !hostRoomOpen) return;
+  var st=rejoinStatus();
+  el.textContent=st.text;
+  el.classList.toggle("ok",st.ok);
 }
 
 /* ---------- finale ---------- */
@@ -3299,6 +3395,7 @@ function updateLobbyUI(){
       (hostAdminName===name?' <span style="color:var(--gold)">beheerder</span>':"")+
       (hostRoomOpen&&!isClaimed?' <span>wacht…</span>':"")+"</span>";
   }).join("");
+  refreshRejoinStatus();
 }
 function makeRoomCode(){
   var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789", code="";
@@ -3451,7 +3548,7 @@ function handleHostData(peerId,msg){
       }
     } else {
       sendTo(conn,{type:"claim-result",ok:false,name:name,
-        reason:"Die naam is al gekozen door een andere telefoon. Kies je eigen naam, of vraag die speler om van naam te wisselen."});
+        reason:"Die naam is nog verbonden op een ander toestel of tabblad. Ben jij dat zelf, sluit dat tabblad dan eerst, wacht een halve minuut en tik je naam opnieuw aan. Kies anders je eigen naam."});
       sendTo(conn,{type:"state",state:publicState()});
     }
   }
