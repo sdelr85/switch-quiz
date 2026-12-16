@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switch Quiz</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#061a4d;--card:#0a2a6b;--card2:#0d3585;--txt:#ffffff;--mut:#bcd6ff;--acc:#ffcf00;--grn:#19c37d;--red:#ff4d4d;--blu:#29b6f6}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:linear-gradient(180deg,#0a2f7d 0%,#061a4d 55%,#041233 100%);color:var(--txt);min-height:100vh}
+.wrap{max-width:1200px;margin:0 auto;padding:20px}
+h1{font-size:clamp(28px,5vw,54px);margin:8px 0;text-transform:uppercase;letter-spacing:.06em;color:#fff;text-shadow:0 3px 0 #041233}h2{margin:6px 0 14px}
+.card{background:var(--card);border:1px solid #2c3775;border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+button{background:var(--acc);color:#141414;border:0;border-radius:12px;padding:13px 20px;font-size:17px;font-weight:700;cursor:pointer;margin:4px}
+button.sec{background:var(--card2);color:var(--txt);border:1px solid #3a4690}
+button.grn{background:var(--grn);color:#062b16}button.red{background:var(--red);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,textarea,select{background:#0e1433;color:var(--txt);border:1px solid #39458c;border-radius:10px;padding:11px;font-size:16px;width:100%}
+textarea{min-height:130px;font-family:ui-monospace,monospace;font-size:13px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:200px}
+.mut{color:var(--mut)}.big{font-size:clamp(24px,4vw,44px);font-weight:800;line-height:1.2}
+.anagram{font-size:clamp(40px,8vw,96px);letter-spacing:.18em;font-weight:900;color:#fff;text-align:center;text-shadow:0 4px 0 #0a2a6b,0 0 34px rgba(41,182,246,.8)}
+.players{display:flex;gap:6px;flex-wrap:nowrap;justify-content:center;align-items:flex-end;margin:26px 0;overflow-x:auto;padding-bottom:8px}
+.p{background:linear-gradient(180deg,#1250b8,#0a2a6b);border:2px solid #29b6f6;border-radius:14px 14px 4px 4px;padding:16px 8px 22px;min-width:92px;flex:1;text-align:center;transition:all .5s;box-shadow:0 14px 0 #041233,0 20px 24px rgba(0,0,0,.4)}
+.p .pos{font-size:34px;font-weight:900;color:#29b6f6;line-height:1}.p .nm{font-size:20px;font-weight:800;word-break:break-word}
+.p.buzz{background:#14532d;border-color:var(--grn);transform:scale(1.08)}
+.p.out{opacity:.35}.p.lead{border-color:var(--acc)}
+#buzzBtn{width:min(80vw,340px);height:min(80vw,340px);border-radius:50%;font-size:34px;background:var(--red);color:#fff;box-shadow:0 12px 0 #9b2222}
+#buzzBtn:active{transform:translateY(8px);box-shadow:0 4px 0 #9b2222}
+#buzzBtn.won{background:var(--grn);box-shadow:0 12px 0 #177245}
+.center{text-align:center}.hidden{display:none!important}
+code{background:#0e1433;padding:2px 7px;border-radius:6px}
+.rules{display:flex;gap:10px;flex-wrap:wrap}.rules span{background:#0e1433;border:1px solid #39458c;padding:8px 12px;border-radius:999px}
+#qr{background:#fff;padding:10px;border-radius:12px;display:inline-block}
+.timer{font-size:64px;font-weight:900;color:var(--acc)}
+label{display:block;margin:10px 0 5px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Switch Quiz</h1>
+<p class="mut">Multiplayer quiz in Switch-stijl. De host opent deze pagina op tv of laptop, spelers doen mee met hun telefoon.</p>
+
+<!-- SETUP -->
+<section id="setup" class="card">
+<h2>1. Spel instellen</h2>
+<div class="row">
+<div><label>Aantal spelers</label><input id="nPlayers" type="number" min="3" max="20" value="11"></div>
+<div><label>Seconden finale</label><input id="finalSecs" type="number" min="30" max="180" value="60"></div>
+<div><label>Leeftijd van</label><input id="ageFrom" type="number" min="4" max="99" value="12"></div>
+<div><label>Leeftijd tot</label><input id="ageTo" type="number" min="4" max="99" value="70"></div>
+
+</div>
+<label>Spelersnamen in startvolgorde (één per lijn, plaats 1 bovenaan)</label>
+<textarea id="names" style="min-height:180px">Speler 1
+Speler 2
+Speler 3
+Speler 4
+Speler 5
+Speler 6
+Speler 7
+Speler 8
+Speler 9
+Speler 10
+Speler 11</textarea>
+<div id="rulesPreview" class="rules" style="margin:12px 0"></div>
+
+<h2>2. Vragen</h2>
+<p class="mut">Gebruik de ingebouwde voorbeeldquiz, of genereer nieuwe vragen met AI: kopieer de prompt, plak ze in Gemini/ChatGPT, en plak of upload daarna de JSON hier. De prompt vraagt expliciet om alleen JSON te tonen, geen vragen in de chat.</p>
+<div class="row">
+<button class="sec" onclick="copyPrompt()">📋 Kopieer AI-prompt</button>
+<button class="sec" onclick="useSample()">Gebruik voorbeeldquiz</button>
+</div>
+<label>JSON met vragen (plakken of bestand kiezen)</label>
+<textarea id="quizJson" placeholder='{"title":"...","rounds":[{"theme":"Muziek","anagram":"KIEZUM","questions":[{"q":"...","a":"..."}]}]}'></textarea>
+<input type="file" id="quizFile" accept=".json,application/json">
+<p id="quizStatus" class="mut"></p>
+<button onclick="createGame()">▶ Start spel als host (tv-scherm)</button>
+<hr style="border-color:#2c3775">
+<h2>Meedoen als speler</h2>
+<div class="row"><input id="joinCode" placeholder="Spelcode, bv. ABC123"><button class="sec" onclick="joinGame()">Doe mee met telefoon</button></div>
+</section>
+
+<!-- HOST -->
+<section id="host" class="hidden">
+<div class="card center">
+<div class="mut">Spelcode</div><div class="big" id="roomCode"></div>
+<p class="mut" id="joinUrl"></p><div id="qr"></div>
+<p class="mut" id="connStatus">Wachten op spelers…</p>
+</div>
+<div class="card">
+<div id="hostMain"></div>
+<div class="players" id="hostPlayers"></div>
+<div class="center" id="hostControls"></div>
+</div>
+</section>
+
+<!-- PLAYER -->
+<section id="player" class="hidden">
+<div class="card center">
+<div id="playerMain"></div>
+<div id="playerNames"></div>
+<button id="buzzBtn" class="hidden" onclick="buzz()">DRUK!</button>
+<div id="adminPanel"></div><p class="mut" id="playerStatus"></p>
+</div>
+</section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let peer=null,conns={},hostConn=null,isHost=false,myName=null,room=null;
+let G=null; // game state (host authoritative)
+
+const SAMPLE={title:"Voorbeeldquiz",rounds:[
+{theme:"Muziek",anagram:"KIEZUM",questions:[["Hoeveel snaren heeft een gewone gitaar?","6"],["Welk instrument heeft 88 toetsen?","Piano"],["Wie zong Shape of You?","Ed Sheeran"],["Welke Belgische zanger zong Alors on danse?","Stromae"],["Hoe heet het festival in Werchter?","Rock Werchter"],["Welke zangeres zong Rolling in the Deep?","Adele"],["Hoeveel leden had The Beatles?","4"],["Welke Belgische band zong Mia?","Gorki"],["Wie componeerde de Negende symfonie?","Beethoven"],["In welk jaar won ABBA Eurovisie met Waterloo?","1974"]]},
+{theme:"Eten",anagram:"NEET",questions:[["Van welke vrucht wordt guacamole gemaakt?","Avocado"],["Welk land is beroemd om sushi?","Japan"],["Welke kaas strooi je over pasta?","Parmezaan"],["Hoofdingrediënt van hummus?","Kikkererwten"],["Hoeveel minuten voor een zachtgekookt ei?","4 à 5"],["Uit welk land komt de croissant oorspronkelijk?","Oostenrijk"],["Duurste specerij ter wereld?","Saffraan"],["Saus van eigeel, olie en mosterd?","Mayonaise"],["Japanse rauwe vis zonder rijst?","Sashimi"],["Welke groente heet eggplant in het Engels?","Aubergine"]]},
+{theme:"Sport",anagram:"TROPS",questions:[["Hoeveel spelers per ploeg bij voetbal?","11"],["In welke sport gebruik je een shuttle?","Badminton"],["Hoeveel ringen op de olympische vlag?","5"],["Hoe lang is een marathon?","42 km"],["Wie is de Kannibaal?","Eddy Merckx"],["In welke sport scoor je een try?","Rugby"],["Hoe lang duurt een voetbalwedstrijd?","90 minuten"],["Welke Belgische won Roland Garros in 2003?","Justine Henin"],["Olympische Spelen in Antwerpen, welk jaar?","1920"],["Gele trui in het Frans?","Maillot jaune"]]},
+{theme:"België",anagram:"GILEBE",questions:[["Hoofdstad van België?","Brussel"],["In welke stad staat het Atomium?","Brussel"],["Rivier door Antwerpen?","Schelde"],["Hoeveel provincies heeft België?","10"],["Stad van de diamanten?","Antwerpen"],["Arteveldestad?","Gent"],["Hoogste top van België?","Signal de Botrange"],["Jaar van Belgische onafhankelijkheid?","1830"],["Officiële taal in de Oostkantons?","Duits"],["Eerste koning der Belgen?","Leopold I"]]},
+{theme:"Film en series",anagram:"MILF",questions:[["Sneeuwpop in Frozen?","Olaf"],["Tovenaarsschool in Harry Potter?","Hogwarts/Zweinstein"],["Wie speelt Jack in Titanic?","Leonardo DiCaprio"],["Serie met de Upside Down?","Stranger Things"],["Clownvis die zijn zoon zoekt?","Finding Nemo"],["Detective met snor van Agatha Christie?","Hercule Poirot"],["Regisseur van Inception?","Christopher Nolan"],["Eerste Star Wars-film, welk jaar?","1977"],["Hoe heet de tovenaar in Lord of the Rings?","Gandalf"],["Welke serie speelt in Hawkins?","Stranger Things"]]},
+{theme:"Dieren",anagram:"REDINE",questions:[["Hoeveel poten heeft een spin?","8"],["Babykikker?","Kikkervisje"],["Dier dat ondersteboven slaapt?","Vleermuis"],["Dier dat van kleur verandert?","Kameleon"],["Grootste landdier?","Afrikaanse olifant"],["Hoeveel magen heeft een koe?","4"],["Dier met drie harten?","Octopus"],["Mannetje van een eend?","Woerd"],["Vogel die achteruit vliegt?","Kolibrie"],["Hoeveel botten heeft een haai?","Geen, kraakbeen"]]},
+{theme:"Aardrijkskunde",anagram:"LADNEN",questions:[["Hoofdstad van Frankrijk?","Parijs"],["Continent van Egypte?","Afrika"],["Grootste oceaan?","Grote/Stille Oceaan"],["Grootste land ter wereld?","Rusland"],["Rivier door Parijs?","Seine"],["Hoofdstad van Australië?","Canberra"],["Grootste warme woestijn?","Sahara"],["Kleinste staat ter wereld?","Vaticaanstad"],["Hoogste berg van Afrika?","Kilimanjaro"],["Hoofdstad van Nederland?","Amsterdam"]]},
+{theme:"Wetenschap",anagram:"TOMAOM",questions:[["Chemische formule van water?","H2O"],["Kookpunt van water?","100°C"],["Planeet dichtst bij de zon?","Mercurius"],["Kracht die alles naar aarde trekt?","Zwaartekracht"],["Gas dat planten inademen?","CO2"],["Hoeveel botten heeft een volwassene?","206"],["Orgaan dat bloed rondpompt?","Hart"],["Snelheid van het licht?","300.000 km/s"],["Symbool Fe is welk element?","IJzer"],["Wie bedacht de relativiteitstheorie?","Einstein"]]},
+{theme:"Geschiedenis",anagram:"TIJDREIS",questions:[["In welk jaar viel de Berlijnse Muur?","1989"],["Wie was de eerste man op de maan?","Neil Armstrong"],["In welk jaar eindigde WO II?","1945"],["Welk schip zonk in 1912?","Titanic"],["Wie schilderde de Mona Lisa?","Leonardo da Vinci"],["In welk jaar begon WO I?","1914"],["Welke muur staat in China?","Chinese Muur"],["Wie ontdekte Amerika in 1492?","Columbus"],["In welk jaar werd België onafhankelijk?","1830"],["Welke Egyptische koningin is beroemd?","Cleopatra"]]},
+{theme:"Kerst",anagram:"STREK",questions:[["Hoeveel rendieren heeft de kerstman met Rudolph?","9"],["Geboortestad van Jezus?","Bethlehem"],["Hoe heet 26 december?","Tweede kerstdag"],["Kruid in speculaas?","Kaneel"],["Hoeveel kaarsen op een adventskrans?","4"],["Plant waaronder je mag kussen?","Maretak"],["Land van de kerstboomtraditie?","Duitsland"],["Kerstman in het Frans?","Père Noël"],["Warme kruidenwijn op kerstmarkten?","Glühwein"],["Hoeveel dagen van Kerstmis tot Driekoningen?","12 à 13"]]}
+].map(r=>({theme:r.theme,anagram:r.anagram,questions:r.questions.map(x=>({q:x[0],a:x[1]}))})),
+finale:[["Hoeveel snaren heeft een ukelele?","4"],["Hoofdstad van Nederland?","Amsterdam"],["Koning van de jungle?","Leeuw"],["Minuten in anderhalf uur?","90"],["Stad met het Belfort aan het water?","Brugge"],["Wie zong Imagine?","John Lennon"],["Hoofdingrediënt van guacamole?","Avocado"],["Spelers per ploeg bij basketbal?","5"],["Tovenaar in Lord of the Rings?","Gandalf"],["Gas dat wij ademen?","Zuurstof"],["Kerstman in het Engels?","Santa Claus"],["Langste rivier ter wereld?","Nijl"],["Vogel met het grootste ei?","Struisvogel"],["Hoeveel provincies heeft Vlaanderen?","5"],["Wie schilderde de Mona Lisa?","Da Vinci"],["Specerij die curry geel maakt?","Kurkuma"],["Sport met een puck?","IJshockey"],["Queen of Pop?","Madonna"],["Dagen in een schrikkeljaar?","366"],["Hoofdstad van Spanje?","Madrid"]].map(x=>({q:x[0],a:x[1]}))};
+
+function rulesFor(n){
+  const rounds=n-1,out=[];
+  const early=Math.max(0,rounds-3);
+  const phases=[[3,0],[2,0],[1,0],[2,1]];
+  for(let i=0;i<rounds;i++){
+    const players=n-i;let up,down,mode="normaal";
+    if(players===2){mode="wissel";up=1;down=1}
+    else if(players===3){mode="duels";up=1;down=1}
+    else if(players===4){up=2;down=2}
+    else if(n===5&&players===5){up=1;down=0}
+    else{
+      const idx=early<=1?0:Math.min(phases.length-1,Math.floor(i/early*phases.length));
+      [up,down]=phases[idx];
+    }
+    out.push({round:i+1,players,up,down,mode,duel:players<=3});
+  }
+  return out;
+}
+function updatePreview(){
+  const n=Math.max(3,Math.min(20,+$("nPlayers").value||11));
+  $("rulesPreview").innerHTML=rulesFor(n).map(r=>`<span>Ronde ${r.round}: ${r.players} spelers${r.mode==="duels"?" · themapuzzelwinnaar naar plaats 1, daarna duels 1-2 en 2-3":r.mode==="wissel"?" · juist/fout bepaalt wie op plaats 1 staat":` · juist +${r.up} · fout -${r.down}`} · laatste valt af</span>`).join("")+`<span>Finale: winnaar van plaats 5 naar 1 in ${$("finalSecs").value}s · fout/pas = terug naar 5</span>`;
+  const names=$("names").value.split("\n").filter(x=>x.trim());
+  if(names.length!==n){const a=[];for(let i=0;i<n;i++)a.push(names[i]||("Speler "+(i+1)));$("names").value=a.join("\n")}
+}
+$("nPlayers").oninput=updatePreview;$("finalSecs").oninput=updatePreview;updatePreview();
+
+function promptText(){
+  const n=+$("nPlayers").value,rounds=n-1,ageFrom=$("ageFrom").value,ageTo=$("ageTo").value,finalSecs=+$("finalSecs").value,finalCount=Math.ceil(finalSecs/2)+20;
+  return `Maak een quiz in JSON-formaat voor een Switch-pakjesquiz met ${n} spelers van ${ageFrom} tot ${ageTo} jaar. Pas de moeilijkheid aan die leeftijden aan: makkelijke vragen haalbaar vanaf ${ageFrom} jaar, moeilijkste vragen uitdagend tot ${ageTo} jaar.\n\nBELANGRIJK: Toon GEEN vragen, antwoorden of uitleg in de chat. Geef uitsluitend één geldig JSON-object als codeblok, zodat niemand de vragen vooraf ziet.\n\nStructuur exact zo:\n{"title":"...","rounds":[{"theme":"Muziek","anagram":"KIEZUM","questions":[{"q":"...","a":"..."}]}],"finale":[{"q":"...","a":"..."}]}\n\nEisen:\n- Precies ${rounds} rondes, elk met een verschillend thema en een anagram van het themawoord (letters door elkaar).\n- Elke ronde precies 10 vragen: eerst makkelijk (12 jaar), dan gemiddeld, laatst moeilijker (volwassenen). Kort antwoord in "a".\n- Laatste ronde thema Kerst.\n- "finale": minstens ${finalCount} korte vragen (de finale duurt ${finalSecs} seconden en bij fout/pas valt de finalist terug naar plaats 5, dus er moeten ruim genoeg vragen zijn om de hele tijd door te vragen), uitsluitend een mix van de thema's die in de rondes aan bod kwamen, snel te beantwoorden, geen herhalingen.\n- Alle vragen en antwoorden in het Nederlands, geschikt voor een familiefeest.`;
+}
+function copyPrompt(){navigator.clipboard.writeText(promptText()).then(()=>alert("Prompt gekopieerd. Plak ze in Gemini of ChatGPT en plak daarna de JSON hieronder."))}
+function useSample(){$("quizJson").value=JSON.stringify(SAMPLE);$("quizStatus").textContent="Voorbeeldquiz geladen: "+SAMPLE.rounds.length+" rondes + finale."}
+$("quizFile").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{$("quizJson").value=t;$("quizStatus").textContent="Bestand geladen: "+f.name})};
+
+function parseQuiz(){
+  let q;
+  try{q=JSON.parse($("quizJson").value||JSON.stringify(SAMPLE))}catch(e){alert("De JSON is niet geldig: "+e.message);return null}
+  if(!q.rounds||!q.rounds.length){alert("JSON heeft geen rounds.");return null}
+  q.rounds=q.rounds.map(r=>({theme:r.theme||"Thema",anagram:(r.anagram||r.theme||"").toUpperCase(),questions:(r.questions||[]).map(x=>({q:x.q||x.question||"",a:x.a||x.answer||""}))}));
+  q.finale=(q.finale||[]).map(x=>({q:x.q||x.question||"",a:x.a||x.answer||""}));
+  if(!q.finale.length)q.finale=q.rounds.flatMap(r=>r.questions);
+  return q;
+}
+
+function createGame(){
+  const names=$("names").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const quiz=parseQuiz();if(!quiz)return;
+  const need=names.length-1;
+  if(quiz.rounds.length>need){const kerst=quiz.rounds[quiz.rounds.length-1];quiz.rounds=[...quiz.rounds.slice(0,need-1),kerst]}
+  if(quiz.rounds.length<need){alert(`Je hebt ${need} rondes nodig voor ${names.length} spelers, maar de quiz heeft er ${quiz.rounds.length}. Genereer meer rondes of gebruik de voorbeeldquiz.`);return}
+  isHost=true;room=Math.random().toString(36).slice(2,8).toUpperCase();
+  G={names:[...names],order:[...names],out:[],quiz,round:0,qIndex:-1,phase:"lobby",buzzed:null,claimed:{},duelScore:{},finalPos:5,finalIdx:0,finalLeft:+$("finalSecs").value,finalTimer:null,lastMsg:"",revealed:false};
+  $("setup").classList.add("hidden");$("host").classList.remove("hidden");
+  $("roomCode").textContent=room;
+  const url=location.href.split("?")[0]+"?room="+room;
+  $("joinUrl").textContent=url;
+  try{new QRCode($("qr"),{text:url,width:180,height:180})}catch(e){}
+  peer=new Peer("switchquiz-"+room);
+  peer.on("open",()=>{$("connStatus").textContent="Spel klaar. Spelers scannen de QR-code of surfen naar de link en geven de code in.";renderHost()});
+  peer.on("connection",c=>{
+    conns[c.peer]=c;
+    c.on("open",()=>sendState(c));
+    c.on("data",d=>handlePlayerMsg(c,d));
+    c.on("close",()=>{delete conns[c.peer];renderHost()});
+  });
+  peer.on("error",e=>{$("connStatus").textContent="Verbindingsfout: "+e.type+". Herlaad de pagina en probeer opnieuw."});
+  renderHost();
+}
+function publicState(){
+  if(!G)return{};
+  const r=G.quiz.rounds[G.round];
+  return{phase:G.phase,order:G.order,out:G.out,buzzed:G.buzzed,claimed:Object.values(G.claimed),
+    round:G.round+1,totalRounds:G.names.length-1,theme:r?r.theme:"",anagram:r?r.anagram:"",
+    qIndex:G.qIndex,question:(G.phase==="question"&&r&&r.questions[G.qIndex])?r.questions[G.qIndex].q:"",
+    rules:rulesFor(G.names.length)[G.round],lastMsg:G.lastMsg,finalPos:G.finalPos,finalLeft:G.finalLeft,
+    finaleQ:G.phase==="finale"&&G.finalePool&&G.finalePool[G.finalIdx%G.finalePool.length]?G.finalePool[G.finalIdx%G.finalePool.length].q:"",winner:G.winner||null,pakjes:G.pakjes,showAnswer:G.showAnswer,finalJudge:G.finalJudge,admin:G.admin,answer:(G.showAnswer&&G.phase==="question"&&r&&r.questions[G.qIndex])?r.questions[G.qIndex].a:(G.showAnswer&&G.phase==="finale"&&G.finalePool)?G.finalePool[G.finalIdx%G.finalePool.length].a:""};
+}
+function broadcast(){const s=publicState();Object.values(conns).forEach(c=>{try{c.send({type:"state",state:s});
+  if(G.phase==="finale"&&G.claimed[c.peer]===G.finalJudge)c.send({type:"finalAnswer",answer:G.finalePool?G.finalePool[G.finalIdx%G.finalePool.length].a:""});
+}catch(e){}})}
+function sendState(c){try{c.send({type:"state",state:publicState()})}catch(e){}}
+function handlePlayerMsg(c,d){
+  if(d.type==="claim"){
+    if(Object.values(G.claimed).includes(d.name)){c.send({type:"error",msg:"Die naam is al gekozen."});return}
+    G.claimed[c.peer]=d.name;broadcast();renderHost();
+  }
+  if(d.type==="admin"){G.admin=G.claimed[c.peer];broadcast();renderHost()}
+  if(d.type==="adminAction"){
+    const who=G.claimed[c.peer];
+    if(["finalGood","finalBad","finalPass"].includes(d.action)){if(who===G.finalJudge)hostAction(d.action)}
+    else if(who===G.admin)hostAction(d.action);
+  }
+  if(d.type==="buzz"){
+    const name=G.claimed[c.peer];
+    if(!name||G.buzzed||!["anagram","question","finale"].includes(G.phase))return;
+    if(G.phase!=="finale"&&!G.order.includes(name))return;
+    if(G.phase==="finale"&&name!==G.winner)return;
+    G.buzzed=name;G.revealed=false;broadcast();renderHost();
+  }
+}
+function movePlayer(name,delta){
+  const i=G.order.indexOf(name);if(i<0)return;
+  const j=Math.max(0,Math.min(G.order.length-1,i-delta));
+  G.order.splice(i,1);G.order.splice(j,0,name);
+}
+function hostAction(a){
+  if(a==="reveal"){G.revealed=true;broadcast();renderHost();return}
+  const r=G.quiz.rounds[G.round],rules=rulesFor(G.names.length)[G.round];
+  if(a==="showAnswer"){G.showAnswer=true;broadcast();renderHost();return}
+  if(a==="startRound"){G.phase="anagram";G.qIndex=-1;G.buzzed=null;G.duelScore={};G.lastMsg=`Ronde ${G.round+1}: raad het thema!`}
+  if(a==="skipAnagram"){G.phase="question";G.qIndex=0;G.buzzed=null}
+  if(a==="judgeGood"||a==="judgeBad"){
+    const good=a==="judgeGood",who=G.buzzed;
+    if(G.phase==="anagram"){if(good){if(G.order.length===3){movePlayer(who,99);G.lastMsg=`${who} raadde het thema en gaat naar plaats 1!`}else{movePlayer(who,1);G.lastMsg=`${who} raadde het thema en schuift 1 plaats vooruit!`}}else G.lastMsg=`Fout thema. Het thema is ${r.theme}.`;G.phase="question";G.qIndex=0}
+    else if(rules.mode==="duels"||rules.mode==="wissel"){
+      // Duelpaar: bij 3 spelers afwisselend plaatsen 1-2 en 2-3; bij 2 spelers plaatsen 1-2.
+      // Hoogste in het duel blijft staan bij juist, wisselt bij fout. Laagste wisselt bij juist, blijft bij fout.
+      const pair=G.order.length===3?(G.qIndex%2===0?[0,1]:[1,2]):[0,1];
+      const hi=G.order[pair[0]],lo=G.order[pair[1]];
+      if(who===hi&&!good){G.order[pair[0]]=lo;G.order[pair[1]]=hi;G.lastMsg=`❌ ${who} fout en wisselt met ${lo}.`}
+      else if(who===lo&&good){G.order[pair[0]]=lo;G.order[pair[1]]=hi;G.lastMsg=`✅ ${who} juist en wisselt met ${hi}!`}
+      else if(who!==hi&&who!==lo){G.lastMsg=`${who} was niet aan de beurt in dit duel.`}
+      else G.lastMsg=`${who} antwoordde ${good?"juist":"fout"} en blijft staan.`;
+      G.qIndex++;
+      if(G.qIndex>=Math.min(10,r.questions.length)){endRound();broadcast();renderHost();return}
+    }else{
+      if(good){movePlayer(who,rules.up);G.lastMsg=`✅ ${who} juist! ${rules.up} plaatsen vooruit.`}
+      else{movePlayer(who,-rules.down);G.lastMsg=`❌ ${who} fout.${rules.down?` ${rules.down} plaats(en) achteruit.`:" Blijft staan."}`}
+      G.qIndex++;
+      if(G.qIndex>=Math.min(10,r.questions.length)){endRound();broadcast();renderHost();return}
+    }
+    G.buzzed=null;G.showAnswer=false;
+  }
+  if(a==="noBuzz"){ // niemand drukte: volgende vraag
+    if(G.phase==="anagram"){G.phase="question";G.qIndex=0}
+    else{G.qIndex++;if(G.qIndex>=Math.min(10,r.questions.length)){rules.duel?endDuel():endRound();broadcast();renderHost();return}}
+    G.buzzed=null;G.lastMsg="Niemand drukte. Volgende vraag.";
+  }
+  if(a==="nextRound"){G.round++;G.phase="lobby";G.buzzed=null;G.lastMsg=""}
+  if(a==="startFinale"){G.phase="finale";G.finalPos=5;G.finalIdx=0;G.finalLeft=+$("finalSecs").value;G.buzzed=null;
+    // Ruim voldoende finalevragen: finale-lijst aangevuld met alle rondevragen, geschud, en zo nodig opnieuw geschud zodat de vragen nooit opraken binnen de tijd.
+    const pool=[...G.quiz.finale,...G.quiz.rounds.flatMap(r=>r.questions)];
+    for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+    G.finalePool=pool;startFinalTimer()}
+  if(a==="finalGood"){G.revealed=false;G.finalPos--;G.finalIdx++;G.buzzed=null;if(G.finalPos<=1){stopFinal(true)}}
+  if(a==="finalBad"||a==="finalPass"){G.revealed=false;G.finalPos=5;G.finalIdx++;G.buzzed=null;G.lastMsg=a==="finalPass"?"Pas! Terug naar plaats 5.":"Fout! Terug naar plaats 5.";}
+  broadcast();renderHost();
+}
+function endRound(){
+  const loser=G.order[G.order.length-1];
+  G.order=G.order.slice(0,-1);G.out.push(loser);G.buzzed=null;G.showAnswer=false;
+  if(G.order.length===1){G.winner=G.order[0];G.phase="duelEnd";G.lastMsg=`${loser} valt af. ${G.winner} speelt de finale!`}
+  else{G.phase="roundEnd";G.lastMsg=`${loser} eindigt laatste en valt af!`}
+}
+function endDuel(){
+  const [a,b]=G.order,sa=G.duelScore[a]||0,sb=G.duelScore[b]||0;
+  if(sa===sb){G.lastMsg="Gelijkstand in het duel! Beslissende vraag: wie eerst drukt en juist antwoordt, wint.";G.qIndex=0;return}
+  const winner=sa>sb?a:b,loser=sa>sb?b:a;
+  G.winner=winner;G.out.push(loser);G.order=[winner];G.phase="duelEnd";G.buzzed=null;
+  G.lastMsg=`🎁 ${loser} verliest het duel en mag een pakje openen. ${winner} speelt de finale!`;
+}
+function startFinalTimer(){
+  clearInterval(G.finalTimer);
+  G.finalTimer=setInterval(()=>{G.finalLeft--;if(G.finalLeft<=0){stopFinal(false)}broadcast();renderHost()},1000);
+}
+function stopFinal(won){
+  clearInterval(G.finalTimer);G.phase="done";G.buzzed=null;
+  G.lastMsg=won?`🏆 ${G.winner} haalde plaats 1 en opent het grootste pakje!`:`⏰ Tijd om! ${G.winner} opent gewoon zijn pakje.`;
+}
+function playersHtml(s){
+  return s.order.map((n,i)=>`<div class="p ${s.buzzed===n?"buzz":""} ${i===0?"lead":""}"><div class="pos">plaats ${i+1}</div><div class="nm">${esc(n)}</div>${s.buzzed===n?"<div>🟢 drukte eerst!</div>":""}</div>`).join("")
+   + s.out.map(n=>`<div class="p out"><div class="pos">pakje geopend 🎁</div><div class="nm">${esc(n)}</div></div>`).join("");
+}
+function renderHost(){
+  if(!G)return;const s=publicState(),r=G.quiz.rounds[G.round],rules=s.rules;
+  let main="",ctrl="";
+  if(s.phase==="lobby"){
+    main=`<h2>${G.round===0?"Klaar om te starten?":"Volgende ronde"}</h2><p class="mut">Verbonden spelers: ${Object.values(G.claimed).join(", ")||"nog niemand"}</p><p>Ronde ${s.round} van ${s.totalRounds} · thema blijft geheim tot het anagram.</p>`;
+    ctrl=`<button onclick="hostAction('startRound')">Start ronde ${s.round}</button>`;
+  }else if(s.phase==="anagram"){
+    main=`<p class="center mut">Ronde ${s.round} · raad het thema · juist = 1 plaats vooruit</p><div class="anagram">${s.anagram}</div>${s.buzzed?`<p class="center big">🟢 ${s.buzzed} drukte eerst!</p>`:`<p class="center mut">Wachten tot iemand drukt…</p>`}`;
+    ctrl=s.buzzed?(G.revealed?`<button class="grn" onclick="hostAction('judgeGood')">✅ Juist thema</button><button class="red" onclick="hostAction('judgeBad')">❌ Fout</button>`:`<button onclick="hostAction('reveal')">👁 Toon thema voor beheerder</button>`):`<button class="sec" onclick="hostAction('skipAnagram')">Thema tonen en starten</button>`;
+  }else if(s.phase==="question"){
+    const q=r.questions[G.qIndex];
+    main=`<p class="center mut">Ronde ${s.round} · ${s.theme} · vraag ${G.qIndex+1}/10 · ${rules.duel?"duel: juist = punt, fout = punt voor tegenstander":`juist +${rules.up} · fout -${rules.down}`}</p><p class="center big">${esc(q?q.q:"")}</p>${s.buzzed?`<p class="center big">🟢 ${s.buzzed} drukte eerst!</p>${G.revealed?`<p class="center mut">Antwoord: <b>${esc(q?q.a:"")}</b></p>`:`<p class="center mut">Laat eerst antwoorden, toon daarna het antwoord.</p>`}`:`<p class="center mut">Wachten tot iemand drukt…</p>`}`;
+    ctrl=s.buzzed?(G.revealed?`<button class="grn" onclick="hostAction('judgeGood')">✅ Juist</button><button class="red" onclick="hostAction('judgeBad')">❌ Fout</button>`:`<button onclick="hostAction('reveal')">👁 Toon antwoord</button>`):`<button class="sec" onclick="hostAction('noBuzz')">Niemand weet het → volgende vraag</button>`;
+  }else if(s.phase==="roundEnd"){
+    main=`<p class="center big">${s.lastMsg}</p>`;
+    ctrl=`<button onclick="hostAction('nextRound')">Naar ronde ${s.round+1}</button>`;
+  }else if(s.phase==="duelEnd"){
+    main=`<p class="center big">${s.lastMsg}</p>`;
+    const judgeDefault=(G.admin&&G.admin!==s.winner)?G.admin:(s.out[s.out.length-1]||"");
+    ctrl=`<label>Finale-scheidsrechter (ziet de antwoorden op zijn telefoon en klikt juist/fout)</label>
+    <select id="finalJudgeSel">${[...s.out,...(G.admin&&G.admin!==s.winner?[G.admin]:[])].filter((v,i,a)=>a.indexOf(v)===i).map(n=>`<option ${n===judgeDefault?"selected":""}>${n}</option>`).join("")}</select>
+    <button onclick="G.finalJudge=document.getElementById('finalJudgeSel').value;hostAction('startFinale')">🏁 Start finale: van plaats 5 naar 1</button>
+    <p class="mut">Normaal is dit de beheerder, tenzij die zelf de finale speelt; dan kiest de app automatisch de verliezer van het duel.</p>`;
+  }else if(s.phase==="finale"){
+    main=`<p class="center mut">Finale · ${s.winner} · juist = 1 vooruit · fout of pas = terug naar plaats 5</p><div class="center timer">${s.finalLeft}s</div><p class="center big">Plaats ${s.finalPos} van 5</p><p class="center big">${esc(s.finaleQ)}</p>${G.revealed?`<p class="center mut">Antwoord: <b>${esc(G.quiz.finale[G.finalIdx]?G.quiz.finale[G.finalIdx].a:"")}</b></p>`:""}`;
+    ctrl=(G.revealed?"":`<button onclick="hostAction('reveal')">👁 Toon antwoord</button>`)+`<button class="grn" onclick="hostAction('finalGood')">✅ Juist</button><button class="red" onclick="hostAction('finalBad')">❌ Fout → plaats 5</button><button class="sec" onclick="hostAction('finalPass')">Pas → plaats 5</button>`;
+  }else if(s.phase==="done"){
+    main=`<p class="center big">${s.lastMsg}</p><p class="center mut">Bedankt om te spelen! Herlaad de pagina voor een nieuw spel.</p>`;
+  }
+  if(s.lastMsg&&!["roundEnd","duelEnd","done"].includes(s.phase))main+=`<p class="center">${s.lastMsg}</p>`;
+  $("hostMain").innerHTML=main;$("hostPlayers").innerHTML=playersHtml(s);$("hostControls").innerHTML=ctrl;
+}
+
+// PLAYER
+function joinGame(){
+  room=($("joinCode").value||"").trim().toUpperCase();if(!room){alert("Geef de spelcode in.");return}
+  $("setup").classList.add("hidden");$("player").classList.remove("hidden");
+  $("playerStatus").textContent="Verbinden met spel "+room+"…";
+  peer=new Peer();
+  peer.on("open",()=>{
+    hostConn=peer.connect("switchquiz-"+room,{reliable:true});
+    hostConn.on("open",()=>{$("playerStatus").textContent="Verbonden! Kies je naam."});
+    hostConn.on("data",d=>{
+      if(d.type==="state")renderPlayer(d.state);
+      if(d.type==="error")alert(d.msg); if(d.type==="finalAnswer"){window._finalAnswer=d.answer;const el=document.getElementById("finalAnswerBox");if(el)el.textContent="Antwoord: "+d.answer}
+    });
+    hostConn.on("error",()=>{$("playerStatus").textContent="Kan het spel niet vinden. Controleer de code en of de host-pagina open staat."});
+  });
+  peer.on("error",e=>{$("playerStatus").textContent="Verbindingsfout: "+e.type});
+}
+function claim(name){myName=name;hostConn.send({type:"claim",name});$("playerNames").innerHTML="";$("buzzBtn").classList.remove("hidden")}
+function buzz(){if(hostConn)hostConn.send({type:"buzz"})}
+function becomeAdmin(){window._isAdmin=true;hostConn.send({type:"admin"});alert("Je bent beheerder. Je krijgt juist/fout-knoppen zodra iemand drukt.")}
+function adminAct(a){hostConn.send({type:"adminAction",action:a})}
+function renderPlayer(s){
+  const main=$("playerMain");
+  if(!myName){
+    main.innerHTML=`<h2>Wie ben je?</h2>`;
+    const all=[...s.order,...s.out];
+    $("playerNames").innerHTML=all.filter(n=>!s.claimed.includes(n)).map(n=>`<button class="sec" onclick="claim('${n.replace(/'/g,"\\'")}')">${n}</button>`).join("")||"<p class='mut'>Alle namen zijn al gekozen.</p>";
+    return;
+  }
+  let txt="";
+  if(s.phase==="lobby")txt=`<h2>Hallo ${myName}!</h2><p class="mut">Wachten tot de host ronde ${s.round} start…</p>`;
+  else if(s.phase==="anagram")txt=`<p class="mut">Raad het thema</p><div class="anagram">${s.anagram}</div>`;
+  else if(s.phase==="question")txt=`<p class="mut">${esc(s.theme)} · vraag ${s.qIndex+1}/10</p><p class="big">${esc(s.question)}</p>`;
+  else if(s.phase==="finale")txt=`<p class="mut">Finale · plaats ${s.finalPos} · ${s.finalLeft}s</p><p class="big">${esc(s.finaleQ)}</p>`;
+  else txt=`<p class="big">${s.lastMsg||"Even wachten…"}</p>`;
+  if(s.buzzed)txt+=`<p class="big">${s.buzzed===myName?"🟢 Jij drukte eerst! Zeg je antwoord.":"🟢 "+s.buzzed+" drukte eerst."}</p>`;
+  txt+=`<div class="players">${playersHtml(s)}</div>`;
+  main.innerHTML=txt;
+  const btn=$("buzzBtn");
+  const canBuzz=["anagram","question"].includes(s.phase)&&s.order.includes(myName)||(s.phase==="finale"&&s.winner===myName);
+  btn.disabled=!canBuzz||!!s.buzzed;
+  btn.classList.toggle("won",s.buzzed===myName);
+  btn.textContent=s.buzzed===myName?"Jij bent eerst!":"DRUK!";
+  $("adminPanel").innerHTML=`<hr style="border-color:#2c3775"><p class="mut">Beheerder? Dan krijg je extra knoppen. Je speelt gewoon mee.</p><button class="sec" onclick="becomeAdmin()">Ik ben beheerder</button><div id="adminBtns"></div>`;
+  if(window._isAdmin){
+    $("adminBtns").innerHTML=s.buzzed?`<button class="sec" onclick="adminAct('showAnswer')">👁 Toon antwoord op tv</button><button class="grn" onclick="adminAct('judgeGood')">✅ Juist</button><button class="red" onclick="adminAct('judgeBad')">❌ Fout</button>`:`<button class="sec" onclick="adminAct('noBuzz')">Niemand weet het → volgende</button>`;
+    if(s.phase==="finale"&&myName!==s.finalJudge)$("adminBtns").innerHTML=`<p class="mut">Finale-scheidsrechter: ${s.finalJudge||"nog te kiezen"}</p>`;
+  }
+  if(s.phase==="finale"&&myName===s.finalJudge){
+    $("adminPanel").innerHTML=`<hr style="border-color:#2c3775"><h2>🏁 Jij bent finale-scheidsrechter</h2><p class="big" id="finalAnswerBox">Antwoord: ${window._finalAnswer||"…"}</p>
+    <button class="grn" style="font-size:22px;padding:20px 28px" onclick="adminAct('finalGood')">✅ Juist</button>
+    <button class="red" style="font-size:22px;padding:20px 28px" onclick="adminAct('finalBad')">❌ Fout → 5</button>
+    <button class="sec" style="font-size:22px;padding:20px 28px" onclick="adminAct('finalPass')">Pas → 5</button>`;
+  }
+  $("playerStatus").textContent=s.out.includes(myName)?"Je bent afgevallen. Je kan blijven meekijken.":"";
+}
+// auto-join via ?room=
+const params=new URLSearchParams(location.search);
+if(params.get("room")){$("joinCode").value=params.get("room").toUpperCase();joinGame()}
+</script>
+</body>
+</html>
